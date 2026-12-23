@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 from collections.abc import Iterable
 from decimal import Decimal
 from typing import Any
@@ -25,31 +26,38 @@ def vendor_balance(vendor_id: int) -> Decimal:
     return (t["c"] or Decimal("0.00")) - (t["d"] or Decimal("0.00"))
 
 
-def vendor_allocation(vendor_id: int, extra: Receipt | None = None) -> Allocation:
+def vendor_allocation(
+    vendor_id: int, extra: Receipt | None = None, as_of: datetime.date | None = None
+) -> Allocation:
     """FIFO state of one vendor from approved documents: bills and opening balances are the
-    debts; payments and credit notes settle the oldest first."""
+    debts; payments and credit notes settle the oldest first. ``as_of`` leaves out what is
+    dated after it."""
+
+    def upto(qs: Any) -> Any:
+        return qs if as_of is None else qs.filter(doc_date__lte=as_of)
+
     debts = [
         Debit(f"BILL{b.pk}", b.doc_date, False, b.net_total)
-        for b in PurchaseBill.objects.filter(vendor_id=vendor_id, status=APPROVED)
+        for b in upto(PurchaseBill.objects.filter(vendor_id=vendor_id, status=APPROVED))
     ] + [
         Debit(f"VOB{o.pk}", o.doc_date, True, o.amount)
-        for o in VendorOpeningBalance.objects.filter(vendor_id=vendor_id, status=APPROVED)
+        for o in upto(VendorOpeningBalance.objects.filter(vendor_id=vendor_id, status=APPROVED))
     ]
     receipts = [
         Receipt(f"VPAY{p.pk}", p.doc_date, p.amount)
-        for p in VendorPayment.objects.filter(vendor_id=vendor_id, status=APPROVED)
+        for p in upto(VendorPayment.objects.filter(vendor_id=vendor_id, status=APPROVED))
     ]
-    receipts += _credit_notes(vendor_id)
+    receipts += _credit_notes(vendor_id, as_of)
     if extra is not None:
         receipts.append(extra)
     return allocate(debts, receipts)
 
 
-def _credit_notes(vendor_id: int) -> list[Receipt]:
-    return [
-        Receipt(f"VCN{n.pk}", n.doc_date, n.amount)
-        for n in VendorCreditNote.objects.filter(vendor_id=vendor_id, status=APPROVED)
-    ]
+def _credit_notes(vendor_id: int, as_of: datetime.date | None = None) -> list[Receipt]:
+    qs = VendorCreditNote.objects.filter(vendor_id=vendor_id, status=APPROVED)
+    if as_of is not None:
+        qs = qs.filter(doc_date__lte=as_of)
+    return [Receipt(f"VCN{n.pk}", n.doc_date, n.amount) for n in qs]
 
 
 def bill_settlement(vendor_ids: Iterable[int]) -> dict[int, dict[str, object]]:

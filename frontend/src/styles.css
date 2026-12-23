@@ -52,3 +52,4 @@ tfoot th { border-top:2px solid var(--line); }
 .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
 .tabs button.on { background:var(--accent); color:#fff; }
 a.button { display:inline-block; padding:6px 12px; border:1px solid var(--accent); border-radius:6px; background:var(--accent); color:#fff; text-decoration:none; align-self:end; }
+tr.flagged td { background:color-mix(in srgb, var(--bad) 14%, transparent); }

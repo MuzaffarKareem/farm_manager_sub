@@ -19,7 +19,7 @@ from apps.cash.models import CashAdjustment, CashOpeningBalance, FinancialAccoun
 from apps.expenses.models import Expense, MoneyIn, Reimbursement
 from apps.ledger import selectors
 from apps.ledger.models import JournalEntry, JournalLine
-from apps.partners.models import Partner, Withdrawal
+from apps.partners.models import Withdrawal
 from apps.payments.models import CustomerRefund, Payment
 from apps.purchases.models import PurchaseBill, VendorPayment
 from apps.returns.models import SalesReturn
@@ -81,23 +81,8 @@ def _money_by_account(day: datetime.date) -> Section:
 
 
 def _balances(day: datetime.date) -> tuple[Section, Section]:
-    code = {"1300": "custody", "2200": "owed", "3100": "profit"}
-    per: dict[int, dict[str, Decimal]] = defaultdict(
-        lambda: {"custody": ZERO, "owed": ZERO, "profit": ZERO}
-    )
-    q = (
-        JournalLine.objects.filter(
-            partner__isnull=False, entry__date__lte=day, account__code__in=list(code)
-        )
-        .values("partner_id", "account__code")
-        .order_by()
-        .annotate(d=Sum("debit"), c=Sum("credit"))
-    )
-    for r in q:
-        kind = code[r["account__code"]]
-        per[r["partner_id"]][kind] = (r["d"] - r["c"]) if kind == "custody" else (r["c"] - r["d"])
-    names = {p.pk: p.name for p in Partner.objects.all()}
-    rows = [{"partner": names.get(pid, f"#{pid}"), **v} for pid, v in sorted(per.items())]
+    from .accounts import partner_rows
+
     partners = Section(
         "Partner balances (end of day)",
         [
@@ -106,7 +91,7 @@ def _balances(day: datetime.date) -> tuple[Section, Section]:
             Column("owed", "Farm owes partner", "money"),
             Column("profit", "Profit / drawings", "money"),
         ],
-        rows,
+        partner_rows(day),
     )
     tb = dict(selectors.trial_balance(day))
     owed = Section(

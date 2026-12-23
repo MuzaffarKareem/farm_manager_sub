@@ -38,6 +38,7 @@ class DebitState:
     paid: Decimal
     due: Decimal
     status: str  # unpaid | partly_paid | paid
+    date: datetime.date | None = None  # the debit's own date (for aging)
 
 
 @dataclass
@@ -69,6 +70,7 @@ def allocate(debits: list[Debit], receipts: list[Receipt]) -> Allocation:
             min(d.direct_credit, d.amount),
             d.amount - min(d.direct_credit, d.amount),
             "",
+            d.date,
         )
         for d in ordered
     ]

@@ -156,3 +156,49 @@ test("the cash book asks which account and sends it", async () => {
   await userEvent.selectOptions(screen.getByLabelText("Account"), "8");
   await waitFor(() => expect(urls.some((u) => u.includes("account=8"))).toBe(true));
 });
+
+const AGING = {
+  ...CHECK, key: "receivables-aging", title: "Receivables aging", ok: undefined, sections: [],
+  columns: [{ key: "name", label: "Customer", kind: "text" }, { key: "due", label: "Total due", kind: "money" }],
+  rows: [{ name: "Ali", due: "4500.00", _flag: true }, { name: "Bina", due: "0.00" }], totals: null,
+};
+
+test("an over-limit customer's row is highlighted", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+    new Response(JSON.stringify(url.startsWith("/api/cash/accounts/") ? ACCOUNTS : AGING), { status: 200 })));
+  wrap("/reports/receivables-aging");
+  const ali = (await screen.findByText("Ali")).closest("tr");
+  expect(ali).toHaveClass("flagged");
+  expect(screen.getByText("Bina").closest("tr")).not.toHaveClass("flagged");
+});
+
+test("expense detail can be limited to one head", async () => {
+  const urls: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    urls.push(url);
+    const data = url.startsWith("/api/expenses/heads/") ? [{ id: 3, name: "Feed" }, { id: 4, name: "Medicine" }]
+      : url.startsWith("/api/cash/accounts/") ? ACCOUNTS : DAILY;
+    return new Response(JSON.stringify(data), { status: 200 });
+  }));
+  wrap("/reports/expense-detail");
+  await screen.findByRole("option", { name: "Medicine" });
+  await userEvent.selectOptions(screen.getByLabelText("Head"), "4");
+  await waitFor(() => expect(urls.some((u) => u.startsWith("/api/reports/expense-detail/") && u.includes("head=4"))).toBe(true));
+});
+
+test("the monthly summary starts twelve months back", async () => {
+  const urls = mock();
+  wrap("/reports/monthly-summary");
+  await screen.findByText("Total");
+  const from = (screen.getByLabelText("From") as HTMLInputElement).value;
+  const now = new Date();
+  const back = new Date(now.getFullYear(), now.getMonth() - 11, 1).toLocaleDateString("en-CA");
+  expect(from).toBe(back);
+  expect(urls.some((u) => u.includes(`from=${back}`))).toBe(true);
+});
+
+test("every new report is in the index", () => {
+  wrap("/reports");
+  for (const t of ["Receivables aging", "Payables by age", "Partner balances", "Expense detail", "Monthly summary"])
+    expect(screen.getByRole("link", { name: t })).toBeInTheDocument();
+});

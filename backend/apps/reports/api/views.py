@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 from collections.abc import Callable
 from typing import Any
 
@@ -12,7 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.accounts.api.permissions import IsFarmStaff
-from apps.reports import day, money, sales
+from apps.reports import accounts, aging, day, money, sales
 from apps.reports.csvout import to_csv
 from apps.reports.periods import farm_today, read_as_of, read_period
 from apps.reports.report import Column, Report, ReportError, cell
@@ -141,3 +142,51 @@ def day_summary(request: Request) -> Response | HttpResponse:
             read_as_of({"as_of": request.query_params.get("day")}, today)
         ),
     )
+
+
+@api_view(["GET"])
+@permission_classes([IsFarmStaff])
+def receivables_aging(request: Request) -> Response | HttpResponse:
+    return respond(
+        request, lambda today: aging.receivables_aging(read_as_of(request.query_params, today))
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsFarmStaff])
+def payables_aging(request: Request) -> Response | HttpResponse:
+    return respond(
+        request, lambda today: aging.payables_aging(read_as_of(request.query_params, today))
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsFarmStaff])
+def partner_balances(request: Request) -> Response | HttpResponse:
+    return respond(
+        request, lambda today: accounts.partner_balances(read_as_of(request.query_params, today))
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsFarmStaff])
+def expense_detail(request: Request) -> Response | HttpResponse:
+    return respond(
+        request,
+        lambda today: accounts.expense_detail(
+            read_period(request.query_params, today), request.query_params.get("head")
+        ),
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsFarmStaff])
+def monthly_summary(request: Request) -> Response | HttpResponse:
+    def build(today: Any) -> Report:
+        params = dict(request.query_params.items())
+        if not params.get("from"):  # default: the last twelve months, this one included
+            index = today.year * 12 + today.month - 1 - 11
+            params["from"] = datetime.date(index // 12, index % 12 + 1, 1).isoformat()
+        return accounts.monthly_summary(read_period(params, today))
+
+    return respond(request, build)

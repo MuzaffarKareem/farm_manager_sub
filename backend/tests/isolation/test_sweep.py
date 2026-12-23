@@ -375,6 +375,11 @@ REPORT_URLS = [
     "/api/reports/trial-balance/?as_of=2099-12-31",
     "/api/reports/money-check/?as_of=2099-12-31",
     "/api/reports/day-summary/?day=2026-11-05",
+    "/api/reports/receivables-aging/?as_of=2099-12-31",
+    "/api/reports/payables-aging/?as_of=2099-12-31",
+    "/api/reports/partner-balances/?as_of=2099-12-31",
+    f"/api/reports/expense-detail/?{_ALL}",
+    "/api/reports/monthly-summary/?from=2026-01-01&to=2026-12-31",
 ]
 
 

@@ -12,4 +12,9 @@ urlpatterns = [
     path("trial-balance/", views.trial_balance),
     path("money-check/", views.money_check),
     path("day-summary/", views.day_summary),
+    path("receivables-aging/", views.receivables_aging),
+    path("payables-aging/", views.payables_aging),
+    path("partner-balances/", views.partner_balances),
+    path("expense-detail/", views.expense_detail),
+    path("monthly-summary/", views.monthly_summary),
 ]

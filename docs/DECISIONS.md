@@ -129,3 +129,11 @@ Defaults are assumed and may be changed by the owner. Last updated 2026-12-21.
 - **Money check** builds "money we should have" per account from documents (opening balances, receipts, money in, transfers, cash over/short, vendor payments, cash expenses, withdrawals, reimbursements, refunds) and compares it with the journal balance. A test damages a payment's amount behind the ledger's back and confirms the check shows the difference. Expenses paid personally by a partner are not cash and are left out of the cash lines.
 - "Customers owe us" is the net balance of account 1200, so a customer's credit reduces it.
 - The day summary takes `?day=`; the money check and trial balance take `?as_of=`; the cash book takes `?account=` and a period.
+
+## M6c notes (aging and account reports)
+
+- `customer_allocation` and `vendor_allocation` take an optional `as_of` date (leaves out later documents) and each FIFO debit state now carries its own date. Defaults change nothing for existing callers.
+- Aging buckets are 0-30, 31-60, 61-90 and over 90 days, counted from the debt's own date to the report date. Credit (customer) and advance (vendor) are shown beside the buckets, never subtracted from them, so the buckets add up to the total due and total due less credit equals the 1200 (2100) balance, which a test checks on three dates.
+- Over-limit uses the customer's net balance (due less credit) against the credit limit, the same rule as the customer list; highlight only, nothing is blocked.
+- Monthly summary expenses are the journal's accounts whose code starts with 5 (heads, 5800 vendor discounts, 5900 cash short/over); the column is called "Sales less expenses", not profit. Default range is the last twelve months, at most sixty.
+- Aging runs the FIFO per customer/vendor (a few queries each); fine at farm size, to be revisited only if a farm has thousands of parties.

@@ -17,6 +17,7 @@ interface Report extends Table {
 }
 
 const monthStart = () => { const d = new Date(); d.setDate(1); return d.toLocaleDateString("en-CA"); };
+const yearBack = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 11); return d.toLocaleDateString("en-CA"); };
 const todayStr = () => new Date().toLocaleDateString("en-CA");
 const shift = (day: string, by: number) => {
   const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + by); return d.toLocaleDateString("en-CA");
@@ -37,7 +38,7 @@ function DataTable({ t }: { t: Table }) {
       <tbody>
         {t.rows.length === 0 && <tr><td colSpan={t.columns.length}>Nothing.</td></tr>}
         {t.rows.map((row, i) => (
-          <tr key={i} style={row._strong ? { fontWeight: 600 } : undefined}>
+          <tr key={i} className={row._flag ? "flagged" : undefined} style={row._strong ? { fontWeight: 600 } : undefined}>
             {t.columns.map((c, n) => (
               <td key={c.key} className={left(c) ? "" : "num"}>
                 {n === 0 && typeof row._drill === "string" && DRILL[row._drill]
@@ -78,11 +79,17 @@ export default function ReportPage() {
   const nav = useNavigate();
   const def = REPORTS.find((r) => r.key === key);
   const mode = def?.mode ?? "period";
-  const [from, setFrom] = useState(monthStart);
+  const [from, setFrom] = useState(def?.monthly ? yearBack : monthStart);
   const [to, setTo] = useState(todayStr);
   const [date, setDate] = useState(todayStr);
   const [extra, setExtra] = useState(def?.extra?.options[0].value ?? "");
   const [account, setAccount] = useState("");
+  const [head, setHead] = useState("");
+  const heads = useQuery({
+    queryKey: ["expense-heads"],
+    queryFn: () => get<{ id: number; name: string }[]>("/api/expenses/heads/"),
+    enabled: !!def?.head,
+  });
   const accounts = useAccounts();
   const first = accounts.data?.find((a) => a.kind === "farm_cash") ?? accounts.data?.[0];
   const chosen = account || (first ? String(first.id) : "");
@@ -93,6 +100,7 @@ export default function ReportPage() {
   if (mode === "day") q.set("day", date);
   if (def?.extra) q.set(def.extra.name, extra);
   if (def?.account && chosen) q.set("account", chosen);
+  if (def?.head && head) q.set("head", head);
   const ready = !!def && (!def.account || !!chosen);
   const r = useQuery({
     queryKey: ["report", key, q.toString()],
@@ -125,6 +133,14 @@ export default function ReportPage() {
           <label>Account
             <select value={chosen} onChange={(e) => setAccount(e.target.value)}>
               {accounts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </label>
+        )}
+        {def.head && (
+          <label>Head
+            <select value={head} onChange={(e) => setHead(e.target.value)}>
+              <option value="">All heads</option>
+              {heads.data?.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
             </select>
           </label>
         )}

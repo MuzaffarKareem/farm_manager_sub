@@ -5,6 +5,8 @@ export interface ReportDef {
   topic: "Sales" | "Money" | "Partners & accounts" | "Month & year";
   mode?: "period" | "asof" | "day";   // which date the report asks for (default: a period)
   account?: boolean;                   // asks which Farm Cash / bank / custody account
+  monthly?: boolean;                   // starts from twelve months back
+  head?: boolean;                      // optional expense-head filter
   extra?: { name: string; label: string; options: { value: string; label: string }[] };
 }
 
@@ -21,6 +23,11 @@ export const REPORTS: ReportDef[] = [
   { key: "trial-balance", title: "Trial balance", topic: "Money", mode: "asof" },
   { key: "money-check", title: "Money check", topic: "Money", mode: "asof" },
   { key: "day-summary", title: "Day summary", topic: "Money", mode: "day" },
+  { key: "expense-detail", title: "Expense detail", topic: "Money", head: true },
+  { key: "receivables-aging", title: "Receivables aging", topic: "Sales", mode: "asof" },
+  { key: "payables-aging", title: "Payables by age", topic: "Money", mode: "asof" },
+  { key: "partner-balances", title: "Partner balances", topic: "Partners & accounts", mode: "asof" },
+  { key: "monthly-summary", title: "Monthly summary", topic: "Month & year", monthly: true },
 ];
 
 /** Where each document type is listed, for the money check's drill-down. */

@@ -12,8 +12,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.api.permissions import IsFarmStaff
-from apps.reports import accounts, aging, day, money, sales
+from apps.accounts.api.permissions import IsFarmOwner, IsFarmStaff
+from apps.reports import accounts, aging, carryover, day, money, month, sales
 from apps.reports.csvout import to_csv
 from apps.reports.periods import farm_today, read_as_of, read_period
 from apps.reports.report import Column, Report, ReportError, cell
@@ -188,5 +188,56 @@ def monthly_summary(request: Request) -> Response | HttpResponse:
             index = today.year * 12 + today.month - 1 - 11
             params["from"] = datetime.date(index // 12, index % 12 + 1, 1).isoformat()
         return accounts.monthly_summary(read_period(params, today))
+
+    return respond(request, build)
+
+
+@api_view(["GET"])
+@permission_classes([IsFarmStaff])
+def income_expenses(request: Request) -> Response | HttpResponse:
+    return respond(
+        request, lambda today: month.income_expenses(read_period(request.query_params, today))
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsFarmStaff])
+def cost_per_box(request: Request) -> Response | HttpResponse:
+    return respond(
+        request, lambda today: month.cost_per_box(read_period(request.query_params, today))
+    )
+
+
+def _last_month(today: Any) -> Any:
+    return carryover.previous_month(today.replace(day=1))
+
+
+@api_view(["GET", "PUT"])
+@permission_classes([IsFarmStaff])
+def carry_over(request: Request) -> Response | HttpResponse:
+    """GET: the carry-over for a month (Owner and Admin). PUT: type the stock left (Owner only)."""
+    if request.method == "PUT":
+        if not IsFarmOwner().has_permission(request, None):  # type: ignore[arg-type]
+            return Response({"detail": "Only the Owner can enter leftover stock"}, status=403)
+        farm = request._request.farm  # type: ignore[attr-defined]
+        today = farm_today(farm)
+        data = request.data if isinstance(request.data, dict) else {}
+        try:
+            when = carryover.parse_month(data.get("month"))
+            carryover.set_stock(
+                actor=request.user,
+                month=when,
+                eggs=data.get("eggs") or {},
+                feed=data.get("feed"),
+                today=today,
+            )
+        except ReportError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"month": f"{when:%Y-%m}", "saved": True})
+
+    def build(today: Any) -> Report:
+        raw = request.query_params.get("month")
+        when = carryover.parse_month(raw) if raw else _last_month(today)
+        return month.carry_over_report(when, request.query_params.get("bags"))
 
     return respond(request, build)

@@ -380,6 +380,9 @@ REPORT_URLS = [
     "/api/reports/partner-balances/?as_of=2099-12-31",
     f"/api/reports/expense-detail/?{_ALL}",
     "/api/reports/monthly-summary/?from=2026-01-01&to=2026-12-31",
+    "/api/reports/carry-over/?month=2026-11",
+    f"/api/reports/income-expenses/?{_ALL}",
+    f"/api/reports/cost-per-box/?{_ALL}",
 ]
 
 

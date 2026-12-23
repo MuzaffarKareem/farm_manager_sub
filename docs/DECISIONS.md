@@ -137,3 +137,10 @@ Defaults are assumed and may be changed by the owner. Last updated 2026-12-21.
 - Over-limit uses the customer's net balance (due less credit) against the credit limit, the same rule as the customer list; highlight only, nothing is blocked.
 - Monthly summary expenses are the journal's accounts whose code starts with 5 (heads, 5800 vendor discounts, 5900 cash short/over); the column is called "Sales less expenses", not profit. Default range is the last twelve months, at most sixty.
 - Aging runs the FIFO per customer/vendor (a few queries each); fine at farm size, to be revisited only if a farm has thousands of parties.
+
+## M6d notes (carry-over, income and expenses, cost per Box)
+- `LeftoverStock` (app `reports`) is the one table reports own: one row per farm, month and item (eggs for egg grades, Bags plus cost per Bag for feed). Owner-only PUT, not a financial document, posts nothing; a re-entry replaces the row and writes a `leftover_stock.set` audit event with before and after. RLS and a same-farm composite key to the item.
+- Eggs: stock left at month end is used oldest first by the next month's approved invoice lines of that item (invoice date, number, line order); value = line amount x share used x the invoice's discount share, rounded half-up once. Sales returns are not netted against it.
+- Feed: adjusted feed expense = booked feed (the "Feed" head's account) - cost of Bags left + cost of Bags left last month. Suggested cost per Bag comes from the newest approved feed bills first.
+- Income and expenses and cost per Box apply carry-over only for calendar months wholly inside the period; a part-month is taken as booked. Expenses shown gross of money returned on a head (the return is listed as income); cost per Box uses expenses net of it, as in the ledger.
+- The M1/M2 open deviations remain open (farms_farmdomain RLS exemption; TRUNCATE for table owner on audit and journal tables; SECURITY DEFINER trigger functions; composite-FK check; lock order).

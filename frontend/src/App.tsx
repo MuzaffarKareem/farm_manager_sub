@@ -111,7 +111,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           <Route path="/partners/:id/statement/:balance" element={<PartnerStatement me={me} />} />
           <Route path="/profit" element={<ProfitShares me={me} />} />
           <Route path="/reports" element={<ReportsIndex />} />
-          <Route path="/reports/:key" element={<ReportPage />} />
+          <Route path="/reports/:key" element={<ReportPage me={me} />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

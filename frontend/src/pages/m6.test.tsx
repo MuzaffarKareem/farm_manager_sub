@@ -4,9 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
 import { MENU } from "../App";
+import type { Me } from "../api";
 import ReportPage, { ReportsIndex } from "./ReportPage";
 
 afterEach(() => vi.restoreAllMocks());
+const boss: Me = { farm_username: "boss", role: "owner", farm: "Farm A", address: "", phone: "" };
+const adminMe: Me = { ...boss, role: "admin" };
 
 const DAILY = {
   key: "daily-sales", title: "Daily sales", basis: "Approved invoices by invoice date.", farm: "Farm A", printed: "2026-11-30",
@@ -49,14 +52,14 @@ function mock(urls: string[] = []) {
   }));
   return urls;
 }
-function wrap(at: string) {
+function wrap(at: string, me?: Me) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[at]}>
         <Routes>
           <Route path="/reports" element={<ReportsIndex />} />
-          <Route path="/reports/:key" element={<ReportPage />} />
+          <Route path="/reports/:key" element={<ReportPage me={me} />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -200,5 +203,63 @@ test("the monthly summary starts twelve months back", async () => {
 test("every new report is in the index", () => {
   wrap("/reports");
   for (const t of ["Receivables aging", "Payables by age", "Partner balances", "Expense detail", "Monthly summary"])
+    expect(screen.getByRole("link", { name: t })).toBeInTheDocument();
+});
+
+const CARRY = {
+  ...CHECK, key: "carry-over", title: "Month-end carry-over: 2026-10", ok: undefined, sections: [],
+  rows: [{ line: "Adjusted sales", amount: "62444.44", _strong: true }],
+  stock: [
+    { item_id: 5, name: "L1", kind: "egg", quantity: 2000, unit_cost: null, suggested_unit_cost: null },
+    { item_id: 9, name: "Feed Bags", kind: "feed", quantity: 60, unit_cost: "116.67", suggested_unit_cost: "116.67" },
+  ],
+};
+function mockCarry(sent: { url: string; method: string; body: Record<string, unknown> }[]) {
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method && init.method !== "GET") {
+      sent.push({ url, method: init.method, body: JSON.parse(init.body as string) });
+      return new Response(JSON.stringify({ saved: true }), { status: 200 });
+    }
+    return new Response(JSON.stringify(url.startsWith("/api/cash/accounts/") ? ACCOUNTS : CARRY), { status: 200 });
+  }));
+}
+
+test("the Owner types the stock left as Boxes, Trays and Eggs and it is sent as eggs", async () => {
+  const sent: { url: string; method: string; body: Record<string, unknown> }[] = [];
+  mockCarry(sent);
+  wrap("/reports/carry-over", boss);
+  expect(await screen.findByText("Stock left on the last day of " + (screen.getByLabelText("Month") as HTMLInputElement).value)).toBeInTheDocument();
+  // 2,000 eggs shows as 5 Boxes 6 Trays 20 Eggs
+  expect(screen.getByDisplayValue("5")).toBeInTheDocument();
+  const boxes = screen.getAllByLabelText("Boxes")[0];
+  await userEvent.clear(boxes);
+  await userEvent.type(boxes, "6");
+  expect(screen.getByText("2,360 eggs")).toBeInTheDocument(); // 6 Boxes + 6 Trays + 20 Eggs
+  await userEvent.click(screen.getByRole("button", { name: "Save stock" }));
+  await screen.findByText("Saved.");
+  expect(sent).toHaveLength(1);
+  expect(sent[0].method).toBe("PUT");
+  expect(sent[0].body.eggs).toEqual({ "5": 2360 });
+  expect(sent[0].body.feed).toEqual({ bags: 60, cost_per_bag: "116.67" });
+});
+
+test("a stock entry with something other than digits cannot be saved", async () => {
+  mockCarry([]);
+  wrap("/reports/carry-over", boss);
+  await screen.findByText(/Stock left on the last day/);
+  await userEvent.type(screen.getAllByLabelText("Eggs")[0], "x");
+  expect(screen.getByRole("button", { name: "Save stock" })).toBeDisabled();
+});
+
+test("an Admin can read the carry-over but has no entry form", async () => {
+  mockCarry([]);
+  wrap("/reports/carry-over", adminMe);
+  expect(await screen.findByText("62,444.44", { selector: "td" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Save stock" })).not.toBeInTheDocument();
+});
+
+test("income and cost reports are in the index", () => {
+  wrap("/reports");
+  for (const t of ["Month-end carry-over", "Income and expenses", "Cost per Box"])
     expect(screen.getByRole("link", { name: t })).toBeInTheDocument();
 });

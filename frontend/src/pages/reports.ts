@@ -3,7 +3,7 @@ export interface ReportDef {
   key: string;            // /reports/<key> and /api/reports/<key>/
   title: string;
   topic: "Sales" | "Money" | "Partners & accounts" | "Month & year";
-  mode?: "period" | "asof" | "day";   // which date the report asks for (default: a period)
+  mode?: "period" | "asof" | "day" | "month";   // which date the report asks for (default: a period)
   account?: boolean;                   // asks which Farm Cash / bank / custody account
   monthly?: boolean;                   // starts from twelve months back
   head?: boolean;                      // optional expense-head filter
@@ -28,6 +28,9 @@ export const REPORTS: ReportDef[] = [
   { key: "payables-aging", title: "Payables by age", topic: "Money", mode: "asof" },
   { key: "partner-balances", title: "Partner balances", topic: "Partners & accounts", mode: "asof" },
   { key: "monthly-summary", title: "Monthly summary", topic: "Month & year", monthly: true },
+  { key: "carry-over", title: "Month-end carry-over", topic: "Month & year", mode: "month" },
+  { key: "income-expenses", title: "Income and expenses", topic: "Month & year" },
+  { key: "cost-per-box", title: "Cost per Box", topic: "Month & year" },
 ];
 
 /** Where each document type is listed, for the money check's drill-down. */

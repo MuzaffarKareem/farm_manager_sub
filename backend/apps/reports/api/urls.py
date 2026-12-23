@@ -17,4 +17,7 @@ urlpatterns = [
     path("partner-balances/", views.partner_balances),
     path("expense-detail/", views.expense_detail),
     path("monthly-summary/", views.monthly_summary),
+    path("income-expenses/", views.income_expenses),
+    path("cost-per-box/", views.cost_per_box),
+    path("carry-over/", views.carry_over),
 ]

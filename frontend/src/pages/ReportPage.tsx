@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { get } from "../api";
+import { Me, get } from "../api";
+import CarryOverForm, { StockRow } from "./CarryOverForm";
 import { money } from "../lib/money";
 import { useAccounts } from "./kit";
 import { DRILL, REPORTS, TOPICS } from "./reports";
@@ -13,12 +14,14 @@ interface Report extends Table {
   key: string; title: string; basis: string; farm: string; printed: string;
   period: { from: string; to: string } | null; as_of: string | null;
   sections: (Table & { title: string })[];
+  stock?: StockRow[]; month?: string;
   balanced?: boolean; ok?: boolean; difference?: string; account?: { name: string };
 }
 
 const monthStart = () => { const d = new Date(); d.setDate(1); return d.toLocaleDateString("en-CA"); };
 const yearBack = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 11); return d.toLocaleDateString("en-CA"); };
 const todayStr = () => new Date().toLocaleDateString("en-CA");
+const lastMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString("en-CA").slice(0, 7); };
 const shift = (day: string, by: number) => {
   const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + by); return d.toLocaleDateString("en-CA");
 };
@@ -74,7 +77,7 @@ export function ReportsIndex() {
 }
 
 /** One report: filters, tables, CSV, print on A4 with the farm, title, period and date. */
-export default function ReportPage() {
+export default function ReportPage({ me }: { me?: Me }) {
   const { key = "" } = useParams();
   const nav = useNavigate();
   const def = REPORTS.find((r) => r.key === key);
@@ -82,6 +85,7 @@ export default function ReportPage() {
   const [from, setFrom] = useState(def?.monthly ? yearBack : monthStart);
   const [to, setTo] = useState(todayStr);
   const [date, setDate] = useState(todayStr);
+  const [monthText, setMonthText] = useState(lastMonth);
   const [extra, setExtra] = useState(def?.extra?.options[0].value ?? "");
   const [account, setAccount] = useState("");
   const [head, setHead] = useState("");
@@ -98,6 +102,7 @@ export default function ReportPage() {
   if (mode === "period") { q.set("from", from); q.set("to", to); }
   if (mode === "asof") q.set("as_of", date);
   if (mode === "day") q.set("day", date);
+  if (mode === "month") q.set("month", monthText);
   if (def?.extra) q.set(def.extra.name, extra);
   if (def?.account && chosen) q.set("account", chosen);
   if (def?.head && head) q.set("head", head);
@@ -124,7 +129,10 @@ export default function ReportPage() {
           <label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
           <label>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         </>}
-        {mode !== "period" && <>
+        {mode === "month" && (
+          <label>Month<input type="month" value={monthText} onChange={(e) => e.target.value && setMonthText(e.target.value)} /></label>
+        )}
+        {(mode === "asof" || mode === "day") && <>
           {mode === "day" && <button className="secondary" onClick={() => setDate(shift(date, -1))}>Previous day</button>}
           <label>{mode === "day" ? "Day" : "As of"}<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
           {mode === "day" && <button className="secondary" onClick={() => setDate(shift(date, 1))}>Next day</button>}
@@ -166,6 +174,9 @@ export default function ReportPage() {
         <p role="status"><strong>{r.data.ok ? "Money agrees: difference 0.00" : `Money does not agree: difference ${r.data.difference}`}</strong></p>
       )}
       {r.error && <p role="alert" className="error">{(r.error as Error).message}</p>}
+      {mode === "month" && me?.role === "owner" && r.data?.stock && (
+        <CarryOverForm key={monthText} month={monthText} stock={r.data.stock} />
+      )}
       {r.data && r.data.columns.length > 0 && <DataTable t={r.data} />}
       {(r.data?.sections ?? []).map((s) => (
         <div key={s.title}><h3>{s.title}</h3><DataTable t={s} /></div>

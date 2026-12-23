@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-dom";
 import { ApiError, Me, get, signOut } from "./api";
 import ApprovalQueue from "./pages/ApprovalQueue";
+import Dashboard from "./pages/Dashboard";
 import CashBank from "./pages/CashBank";
 import CashCount from "./pages/CashCount";
 import Expenses from "./pages/Expenses";
@@ -34,6 +35,7 @@ import { VendorStatement } from "./pages/Statement";
 
 export interface MenuItem { to: string; label: string; roles: Array<"owner" | "admin"> }
 export const MENU: MenuItem[] = [
+  { to: "/dashboard", label: "Dashboard", roles: ["owner", "admin"] },
   { to: "/approvals", label: "Approvals", roles: ["owner", "admin"] },
   { to: "/invoices/new", label: "New invoice", roles: ["owner", "admin"] },
   { to: "/invoices", label: "Invoices", roles: ["owner", "admin"] },
@@ -81,7 +83,8 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
       </nav>
       <main className="content">
         <Routes>
-          <Route path="/" element={<Navigate to="/approvals" replace />} />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/approvals" element={<ApprovalQueue me={me} />} />
           <Route path="/customers" element={<Customers />} />
           <Route path="/customers/:id/statement" element={<CustomerStatement me={me} />} />

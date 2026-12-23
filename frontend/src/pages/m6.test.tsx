@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
 import { MENU } from "../App";
 import type { Me } from "../api";
+import Dashboard from "./Dashboard";
 import ReportPage, { ReportsIndex } from "./ReportPage";
 
 afterEach(() => vi.restoreAllMocks());
@@ -262,4 +263,57 @@ test("income and cost reports are in the index", () => {
   wrap("/reports");
   for (const t of ["Month-end carry-over", "Income and expenses", "Cost per Box"])
     expect(screen.getByRole("link", { name: t })).toBeInTheDocument();
+});
+
+const DASH = {
+  period: { key: "month", from: "2026-11-01", to: "2026-11-30" }, compared_with: { from: "2026-10-01", to: "2026-10-30" },
+  tiles: {
+    sales: { value: "12000.00", last_month: "8000.00", change_percent: "50.0" },
+    collected: { value: "5000.00", last_month: "0.00", change_percent: null },
+    expenses: { value: "3000.00", last_month: "2000.00", change_percent: "50.0" },
+    result: { value: "9000.00", last_month: "6000.00", change_percent: "50.0" },
+  },
+  daily: [{ date: "2026-11-01", sales: "12000.00", expenses: "0.00" }, { date: "2026-11-02", sales: "0.00", expenses: "3000.00" }],
+  accounts: [{ id: 1, name: "Farm Cash", kind: "farm_cash", balance: "10250.00", _negative: false }, { id: 2, name: "Amir custody", kind: "custody", balance: "-5.00", _negative: true }],
+  per_box: { cost: "933.33", rate: "4122.22", margin: "3188.89", boxes: "18.00", expenses: "16800.00", eggs: 6480 },
+  categories: [{ item: "L1", boxes: 3, trays: 2, eggs: 5, amount: "12000.00" }],
+  attention: [
+    { key: "waiting", count: 2, text: "Entries waiting approval", to: "/approvals" },
+    { key: "over_limit", count: 1, text: "Customers over their credit limit", names: ["Ali"], to: "/reports/receivables-aging" },
+    { key: "owing_old", count: 0, text: "Customers owing for more than 60 days", to: "/reports/receivables-aging" },
+  ],
+  latest: [{ doc_type: "INV", id: 7, number: "INV-7", doc_date: "2026-11-01", summary: "Ali: 12,000.00" }],
+};
+
+function dashWrap() {
+  const seen: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => { seen.push(url); return new Response(JSON.stringify(DASH), { status: 200 }); }));
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={["/dashboard"]}><Routes><Route path="/dashboard" element={<Dashboard />} /></Routes></MemoryRouter></QueryClientProvider>);
+  return seen;
+}
+
+test("the dashboard shows the tiles, change, bars with a table twin and what needs attention", async () => {
+  const seen = dashWrap();
+  const sales = await screen.findByTestId("tile-sales");
+  expect(sales).toHaveTextContent("12,000.00");
+  expect(sales).toHaveTextContent("+50.0% on the same days last month (8,000.00)");
+  expect(screen.getByTestId("tile-collected")).toHaveTextContent("No figure for the same days last month");
+  expect(screen.getByText("Show as a table")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /2 · Entries waiting approval/ })).toHaveAttribute("href", "/approvals");
+  expect(screen.getByText(/Customers owing for more than 60 days: none/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "INV-7" })).toHaveAttribute("href", "/invoices/7");
+  expect(screen.getByText("-5.00").closest("tr")).toHaveClass("flagged");
+  expect(seen).toEqual(["/api/reports/dashboard/?period=month"]);
+});
+
+test("period buttons ask again and Custom adds dates", async () => {
+  const seen = dashWrap();
+  await screen.findByTestId("tile-sales");
+  await userEvent.click(screen.getByRole("button", { name: "Last month" }));
+  await waitFor(() => expect(seen).toContain("/api/reports/dashboard/?period=last_month"));
+  expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Custom" }));
+  expect(await screen.findByLabelText("From")).toBeInTheDocument();
+  await waitFor(() => expect(seen.some((u) => u.startsWith("/api/reports/dashboard/?period=custom&from="))).toBe(true));
 });

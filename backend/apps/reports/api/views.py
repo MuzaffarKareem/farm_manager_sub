@@ -14,6 +14,7 @@ from rest_framework.response import Response
 
 from apps.accounts.api.permissions import IsFarmOwner, IsFarmStaff
 from apps.reports import accounts, aging, carryover, day, money, month, sales
+from apps.reports import dashboard as dash
 from apps.reports.csvout import to_csv
 from apps.reports.periods import farm_today, read_as_of, read_period
 from apps.reports.report import Column, Report, ReportError, cell
@@ -241,3 +242,29 @@ def carry_over(request: Request) -> Response | HttpResponse:
         return month.carry_over_report(when, request.query_params.get("bags"))
 
     return respond(request, build)
+
+
+@api_view(["GET"])
+@permission_classes([IsFarmStaff])
+def dashboard(request: Request) -> Response:
+    """FR-RP1: every dashboard figure in one request."""
+    farm = request._request.farm  # type: ignore[attr-defined]
+    q = request.query_params
+    try:
+        as_of = read_as_of(q, farm_today(farm))
+        period = q.get("period", "month")
+        start = _opt_date(q.get("from"), "From")
+        end = _opt_date(q.get("to"), "To")
+        span = dash.resolve(period, as_of, start, end)
+        return Response(dash.build(span, as_of, period=period))
+    except ReportError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+def _opt_date(value: Any, what: str) -> Any:
+    if not value:
+        return None
+    try:
+        return datetime.date.fromisoformat(str(value))
+    except ValueError as exc:
+        raise ReportError(f"{what} must be YYYY-MM-DD") from exc

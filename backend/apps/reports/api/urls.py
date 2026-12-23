@@ -20,4 +20,5 @@ urlpatterns = [
     path("income-expenses/", views.income_expenses),
     path("cost-per-box/", views.cost_per_box),
     path("carry-over/", views.carry_over),
+    path("dashboard/", views.dashboard),
 ]

@@ -57,6 +57,7 @@ export const requirements: Requirement[] = [
   { id: "FR-RP5", title: "Cash book with running balance for any account", milestone: "M6", status: "done" },
   { id: "FR-RP11", title: "Money check from documents against the journal", milestone: "M6", status: "done" },
   { id: "FR-RP12", title: "Day summary, printable on A4", milestone: "M6", status: "done" },
+  { id: "FR-RP1", title: "Dashboard: period buttons, tiles with change, daily bars with table, money now, per-Box figures, categories, needs attention, latest entries", milestone: "M6", status: "done" },
   { id: "FR-RP6", title: "Income and expenses with carry-over; returned money and other income apart", milestone: "M6", status: "done" },
   { id: "FR-RP9", title: "Month-end carry-over (Owner types leftover stock; information only)", milestone: "M6", status: "done" },
   { id: "FR-RP10", title: "Cost per Box and margin per Box", milestone: "M6", status: "done" },

@@ -423,6 +423,7 @@ def test_every_list_of_farm_b_is_free_of_farm_as_rows(two_farms: dict[str, Any])
         "/api/ledger/accounts/",
         "/api/ledger/trial-balance/?as_of=2026-12-31",
         *REPORT_URLS,
+        "/api/reports/dashboard/?period=custom&from=2026-01-01&to=2026-12-31",
     ]
     for url in REPORT_URLS:  # the same reports as CSV downloads
         for host, who in ((B, b), (A, a)):

@@ -1,0 +1,21 @@
+"""URLs served on a farm's own address. No /admin/, no whole-database tools (FR-T17)."""
+
+from django.urls import include, path
+
+from apps.operator.views import health
+
+urlpatterns = [
+    path("health/", health),
+    path("api/auth/", include("apps.accounts.api.urls")),
+    path("api/approvals/", include("apps.approvals.api.urls")),
+    path("api/ledger/", include("apps.ledger.api.urls")),
+    path("api/masters/", include("apps.masters.api.urls")),
+    path("api/cash/", include("apps.cash.api.urls")),
+    path("api/sales/", include("apps.sales.api.urls")),
+    path("api/payments/", include("apps.payments.api.urls")),
+    path("api/partners/", include("apps.partners.api.urls")),
+    path("api/expenses/", include("apps.expenses.api.urls")),
+    path("api/returns/", include("apps.returns.api.urls")),
+    path("api/purchases/", include("apps.purchases.api.urls")),
+    path("api/reports/", include("apps.reports.api.urls")),
+]

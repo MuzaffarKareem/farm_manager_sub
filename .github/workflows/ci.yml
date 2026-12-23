@@ -1,0 +1,34 @@
+# UNVERIFIED: written on a machine without Docker/Actions; first run may need fixes.
+name: ci
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-superuser-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_NAME: farm_ledger
+      DB_PASSWORD: ci-owner-password
+      FL_APP_PASSWORD: ci-app-password
+      PG_SUPERUSER: postgres
+      PG_SUPERUSER_PASSWORD: ci-superuser-password
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy apps config tests
+      - run: python manage.py setup_db_roles
+      - run: pytest

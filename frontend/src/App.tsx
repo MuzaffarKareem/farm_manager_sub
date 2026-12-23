@@ -1,0 +1,140 @@
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { ApiError, Me, get, signOut } from "./api";
+import ApprovalQueue from "./pages/ApprovalQueue";
+import CashBank from "./pages/CashBank";
+import CashCount from "./pages/CashCount";
+import Expenses from "./pages/Expenses";
+import MoneyIn from "./pages/MoneyIn";
+import PartnerDetail from "./pages/PartnerDetail";
+import Partners from "./pages/Partners";
+import ProfitShares from "./pages/ProfitShares";
+import { AccountStatement, PartnerStatement } from "./pages/Statement";
+import CustomerStatement from "./pages/CustomerStatement";
+import Customers from "./pages/Customers";
+import InvoiceDetail from "./pages/InvoiceDetail";
+import InvoiceEdit from "./pages/InvoiceEdit";
+import InvoiceForm from "./pages/InvoiceForm";
+import Invoices from "./pages/Invoices";
+import LoginPage from "./pages/LoginPage";
+import PaymentReceipt from "./pages/PaymentReceipt";
+import Payments from "./pages/Payments";
+import BillEdit from "./pages/BillEdit";
+import BillForm from "./pages/BillForm";
+import Bills from "./pages/Bills";
+import CreditNotes from "./pages/CreditNotes";
+import PurchaseItems from "./pages/PurchaseItems";
+import ReportPage, { ReportsIndex } from "./pages/ReportPage";
+import ReturnForm from "./pages/ReturnForm";
+import Returns from "./pages/Returns";
+import VendorPayments from "./pages/VendorPayments";
+import Vendors from "./pages/Vendors";
+import { VendorStatement } from "./pages/Statement";
+
+export interface MenuItem { to: string; label: string; roles: Array<"owner" | "admin"> }
+export const MENU: MenuItem[] = [
+  { to: "/approvals", label: "Approvals", roles: ["owner", "admin"] },
+  { to: "/invoices/new", label: "New invoice", roles: ["owner", "admin"] },
+  { to: "/invoices", label: "Invoices", roles: ["owner", "admin"] },
+  { to: "/payments", label: "Payments", roles: ["owner", "admin"] },
+  { to: "/customers", label: "Customers", roles: ["owner", "admin"] },
+  { to: "/returns", label: "Returns", roles: ["owner", "admin"] },
+  { to: "/bills/new", label: "New bill", roles: ["owner", "admin"] },
+  { to: "/bills", label: "Purchase bills", roles: ["owner", "admin"] },
+  { to: "/vendor-payments", label: "Vendor payments", roles: ["owner", "admin"] },
+  { to: "/credit-notes", label: "Vendor credit notes", roles: ["owner", "admin"] },
+  { to: "/vendors", label: "Vendors", roles: ["owner", "admin"] },
+  { to: "/purchase-items", label: "Purchase items", roles: ["owner", "admin"] },
+  { to: "/cash", label: "Cash & bank", roles: ["owner", "admin"] },
+  { to: "/expenses", label: "Expenses", roles: ["owner", "admin"] },
+  { to: "/money-in", label: "Money in", roles: ["owner", "admin"] },
+  { to: "/partners", label: "Partners", roles: ["owner", "admin"] },
+  { to: "/profit", label: "Profit & shares", roles: ["owner", "admin"] },
+  { to: "/reports", label: "Reports", roles: ["owner", "admin"] },
+];
+
+function useTheme() {
+  const [theme, setTheme] = useState(() => localStorage.getItem("theme") ?? "light");
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+  return [theme, () => setTheme(theme === "light" ? "dark" : "light")] as const;
+}
+
+export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
+  const [theme, toggle] = useTheme();
+  useEffect(() => { document.title = me.farm; }, [me.farm]);
+  return (
+    <div className="shell">
+      <nav aria-label="Main menu">
+        <h2 className="farm">{me.farm}</h2>
+        {MENU.filter((m) => m.roles.includes(me.role)).map((m) => (
+          <NavLink key={m.to} to={m.to} end={m.to === "/invoices" || m.to === "/partners" || m.to === "/bills"}>{m.label}</NavLink>
+        ))}
+        <span style={{ flex: 1 }} />
+        <button className="secondary" onClick={toggle}>{theme === "light" ? "Dark mode" : "Light mode"}</button>
+        <button className="secondary" onClick={async () => { await signOut(); onSignedOut(); }}>
+          Sign out ({me.farm_username})
+        </button>
+      </nav>
+      <main className="content">
+        <Routes>
+          <Route path="/" element={<Navigate to="/approvals" replace />} />
+          <Route path="/approvals" element={<ApprovalQueue me={me} />} />
+          <Route path="/customers" element={<Customers />} />
+          <Route path="/customers/:id/statement" element={<CustomerStatement me={me} />} />
+          <Route path="/invoices" element={<Invoices />} />
+          <Route path="/invoices/new" element={<InvoiceForm me={me} />} />
+          <Route path="/invoices/:id/edit" element={<InvoiceEdit me={me} />} />
+          <Route path="/invoices/:id" element={<InvoiceDetail me={me} />} />
+          <Route path="/invoices/:id/return" element={<ReturnForm me={me} />} />
+          <Route path="/returns" element={<Returns />} />
+          <Route path="/bills" element={<Bills />} />
+          <Route path="/bills/new" element={<BillForm me={me} />} />
+          <Route path="/bills/:id/edit" element={<BillEdit me={me} />} />
+          <Route path="/vendor-payments" element={<VendorPayments me={me} />} />
+          <Route path="/credit-notes" element={<CreditNotes me={me} />} />
+          <Route path="/vendors" element={<Vendors me={me} />} />
+          <Route path="/vendors/:id/statement" element={<VendorStatement me={me} />} />
+          <Route path="/purchase-items" element={<PurchaseItems />} />
+          <Route path="/payments" element={<Payments me={me} />} />
+          <Route path="/payments/:id/receipt" element={<PaymentReceipt me={me} />} />
+          <Route path="/cash" element={<CashBank me={me} />} />
+          <Route path="/cash/count" element={<CashCount me={me} />} />
+          <Route path="/cash/accounts/:id/statement" element={<AccountStatement me={me} />} />
+          <Route path="/expenses" element={<Expenses me={me} />} />
+          <Route path="/money-in" element={<MoneyIn me={me} />} />
+          <Route path="/partners" element={<Partners me={me} />} />
+          <Route path="/partners/:id" element={<PartnerDetail me={me} />} />
+          <Route path="/partners/:id/statement/:balance" element={<PartnerStatement me={me} />} />
+          <Route path="/profit" element={<ProfitShares me={me} />} />
+          <Route path="/reports" element={<ReportsIndex />} />
+          <Route path="/reports/:key" element={<ReportPage />} />
+          <Route path="*" element={<p>Page not found.</p>} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
+
+function Gate() {
+  const qc = useQueryClient();
+  const { data: me, isLoading, error } = useQuery({
+    queryKey: ["me"], queryFn: () => get<Me>("/api/auth/me/"), retry: false,
+  });
+  if (isLoading) return <p>Loading…</p>;
+  if (error instanceof ApiError && error.status === 0) return <p role="alert">{error.message}</p>;
+  if (!me) return <LoginPage onSignedIn={() => qc.invalidateQueries({ queryKey: ["me"] })} />;
+  return <Shell me={me} onSignedOut={() => { qc.clear(); qc.invalidateQueries({ queryKey: ["me"] }); }} />;
+}
+
+export default function App() {
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 5000 } } }));
+  return (
+    <QueryClientProvider client={client}>
+      <BrowserRouter><Gate /></BrowserRouter>
+    </QueryClientProvider>
+  );
+}

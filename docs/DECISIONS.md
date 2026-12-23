@@ -1,0 +1,124 @@
+# Decision log (SRS section 20)
+
+Defaults are assumed and may be changed by the owner. Last updated 2026-12-21.
+
+| # | Decision | Current choice | Status |
+|---|---|---|---|
+| D1 | Isolation approach | Shared tables + `farm_id` + RLS | assumed |
+| D2 | Farm address | Subdomain per farm on an owned domain. Local dev: `*.localhost` | assumed |
+| D3 | Hosting terms and cost | Verify before charging farms | open, before M8 |
+| D4 | Sign-in name | Farm usernames, unique inside a farm | assumed |
+| D5 | Second approver | None: one Owner approves | assumed |
+| D6 | Custom roles | Top plan only | assumed |
+| D7 | Two-step sign-in | Required for Owners on paid plans; needs package approval | open, before M7 |
+| D8 | Time zone | One per farm | assumed |
+| D9 | Ids in URLs | Integer ids; 404 for other farms | assumed |
+| D10 | Billing | Manual first; prices, 30-day trial, 14-day grace set by owner | open, before M8 |
+| D11 | After cancel | Read-only period and deletion-on-request timing | open, before M8 |
+| D12 | E-mail | Undecided; version 1 without | open |
+| D13 | Farm types / product name | Egg farms first; product name not chosen | open |
+| D14 | Sign-up | Invitation-only | assumed |
+| D15 | Legal | Terms, privacy, data location; lawyer before charging | open, before M10 |
+| D16 | Migrating the original Friends system | Out of scope for this project | assumed |
+| D17 | Platform name on farm screens | None | assumed |
+
+## Working decisions made while planning (not in the SRS)
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-21 | `MULTI_FARM_DESIGN.md` is background only; the SRS governs | The design is about retrofitting the old system; the SRS is for the new project |
+| 2026-12-21 | DB roles `fl_owner` (owns tables, CREATEDB) and `fl_app` (restricted); throwaway `fl_test_*` roles for isolation tests | FR-T5, FR-T21; roles are cluster-wide so names are project-specific |
+| 2026-12-21 | Scoped manager has `use_in_migrations = False` | Django follows FKs through `_base_manager`; migrations must not raise |
+| 2026-12-21 | Test T4 proves transaction-local setting instead of running a pooler | No pooler available locally |
+| 2026-12-21 | **Deviation (FR-T20 / T10):** `farms_farmdomain` is excluded from the "every table with `farm_id` has RLS" check via `PLATFORM_TABLES_WITH_FARM_ID` in `apps/core/db_constraints.py` | FR-T2 and FR-T7 make FarmDomain a platform table that must be readable before a farm is set. The list is explicit and grows deliberately (PersonFarm in M7, subscriptions in M8). Owner to confirm |
+| 2026-12-21 | **Deviation (rule 21 / FR-U-18):** the audit table blocks UPDATE and DELETE with a trigger for everyone, but **not TRUNCATE** (the same now holds for the journal tables `ledger_journalentry` and `ledger_journalline`). TRUNCATE is revoked only from the app login | pytest-django empties tables with TRUNCATE between tests. A table owner could still empty the audit table. Owner to confirm or ask for a different test cleanup |
+| 2026-12-21 | Runtime database login is `fl_app` (owns nothing); migrations use `config.settings.owner` (`fl_owner`); tests use the owner and the `restricted_login` fixture switches Django itself to a throwaway restricted role for isolation tests | FR-T5, FR-T21 |
+| 2026-12-21 | Local development database: a project-local PostgreSQL 16 cluster in `.localdb/` on port 5433, with generated passwords in the gitignored `backend/.env`. The machine's own server on 5432 is untouched | No superuser password was available; the owner may point `.env` at their own server instead |
+| 2026-12-21 | Ledger trigger functions (`ledger_check_entry_balanced`, `ledger_forbid_reversing_a_reversal`) are `SECURITY DEFINER` with a fixed `search_path` | They read rows as the table owner and skip RLS on purpose: `farm_context` clears `app.farm_id` before COMMIT, so the deferred balance trigger would otherwise see no lines. They are trigger functions and cannot be called directly |
+| 2026-12-21 | Lock order of rule 6 is implemented once in `apps/approvals/locking.py` and used by approve, reverse, cancel, reject and edit. Document types declare what they touch via `lock_targets()` | Prevents deadlocks between, for example, approving an invoice and approving a return against it (M3) |
+| 2026-12-21 | `post_migrate` and `check_rls` now also fail on any farm-to-farm link without a `(farm_id, column)` composite key (`links_without_composite_fk`) | FR-T6 cannot be forgotten by a later milestone |
+| 2026-12-21 | M2 approval queue and trial-balance **screens** are deferred (SRS 3.3 rule 6 asks for screens with each backend step): only the APIs exist | The queue is empty until a real document type exists (M3); the trial balance screen belongs to reports (M6). Owner to confirm |
+
+## M3 working notes (a/b)
+
+- **Categories vs items**: `ItemCategory` is a product group ("Eggs", "Feed"); egg grades (L1, L4, Starter, Dirty, Broken) and "Feed Bags" are **Items**. The plan text called the grades categories; the model above is simpler and gives each grade its own rate and last-rate memory.
+- **Body helper**: `apps/core/api.body()` keeps JSON lists intact (an earlier draft flattened one-line invoices).
+- **Idempotency**: `@idempotent` claims the key inside the request's transaction; failed attempts release the key, so a corrected retry with the same key works; a different body with the same key answers 422.
+- Open deviations from M1/M2 are unchanged (see above).
+
+## M3c working notes
+
+- **FIFO** lives in `apps/payments/fifo.py` (pure) and `selectors.py`; nothing is stored. Receipts are applied oldest first to the oldest debit that still owes; a payment dated before an invoice still pays the oldest open debit, so advance payments become credit that later covers invoices.
+- **Payment lines on invoices**: `apps/payments/services.py` orchestrates (sales never imports payments). In an edit, pending linked payments left out of the list are cancelled by the editor with a reason via `approvals.cancel_by_creator`, the single non-Owner cancel (FR-A8). Approved linked payments can't be named in an edit; leaving them out keeps them. A linked payment follows the invoice's date and customer; changing the customer is refused once a linked payment is approved.
+- Payment destinations are Farm Cash and bank accounts only; partner custody arrives in M4.
+
+## M4a working notes
+
+- **Custody** is a `FinancialAccount` of kind `custody`, one per partner, made in `create_partner`. Lines on 1300 carry the partner and that account; 2200 and 3100 carry the partner only. The ledger service enforces this and the database enforces same-farm links.
+- **Overdraft guard** (`apps/cash/guard.py`) is the default `lock_for_posting` / `check_can_reverse` of every document, read from its own journal lines. It raises `Overdraft` (HTTP 409) and fails loudly if a document touches a financial account it did not declare in `lock_targets()`. This also closes an M3 gap: reversing a payment could overdraw cash.
+- **Balances are checked on the current balance** under the lock, not per past date (decision 2 of the M4 plan).
+- **Data migration risk:** `expenses/0002_starter_heads` calls the real template code for every existing farm (FR-L1). If a later milestone adds columns before that migration runs on an old database, the real models would query columns that do not exist yet. The migration only touches ledger, expenses, cash and masters; later template changes must ship their own migration and not edit this one.
+- Partner/expense-head accounts: `ExpenseHead.is_active` is kept in step with its ledger `Account.is_active`.
+
+## M4b working notes
+
+- **Handled API errors roll back the whole view** (`apps/core/api.handled` wraps the view in `transaction.atomic()`): a create-and-approve that ends in an error (for example an overdraft) leaves no half-created pending document. The farm-request transaction itself still commits on 4xx, so this is what keeps those answers clean.
+- **Overdraft is HTTP 409** on every cash-moving endpoint (create-and-approve, approve, reverse).
+- **Cash counts** are not approval documents: saved directly, append-only (privilege revoked from the app login plus a trigger for the owner role), Farm Cash only, with the books figure captured at count time. Denominations: 5000, 1000, 500, 100, 50, 20, 10 plus a coins amount.
+- **Settle custody** lives in `apps/partners/services.py` (it needs both apps) and creates an ordinary pending transfer for the full negative balance; the Owner approves it like any other.
+
+## M4c working notes
+
+- **Expense payer** is exactly one of: an account (Farm Cash, bank or a partner's custody) or "paid personally by partner X" (Cr 2200). A database check enforces it; editing a pending expense switches the payer and clears the other.
+- **Reimbursement** pays from Farm Cash or a bank only, is never an expense, and overpaying is allowed but flagged (`overpaid` in the response) because the farm then owes nothing to that partner.
+- **Money in** needs a memo (also checked in the database). With an expense head it is "returned on that head" (Dr money / Cr head, so the head's total falls); without one it is Other Income 4900. It may go into custody.
+- **Totals by head** are read from journal lines (debits less credits), so reversals net out and pending documents never count.
+- Every document type now has `describe()`; the approval queue shows it as `summary`.
+
+## M4d working notes
+
+- **Owner-only documents:** `FinancialDocument.owner_only` (set on PRF). `approvals.create_document` and `edit_pending` then require the Owner in the service; the API answers 403 (the shared `handled` wrapper maps `NotOwner` to 403).
+- **Profit allocation** keeps no stored total: the total is the sum of its lines, so lines and total cannot disagree. One Dr 3200 line for the total, one Cr 3100 line per partner carrying that partner. No cash account is touched, so no cash lock is taken.
+- **Withdrawal** may come from Farm Cash, a bank, or the partner's OWN custody (another partner's custody is refused, also when editing). Cash overdraft is refused at approval; negative drawings are allowed and flagged.
+- **Suggested split** is `split_cents`, largest remainder in whole cents (ties to the lower partner id), property-tested to add up exactly and stay within one cent of the exact share.
+- **Partner list** returns balances (custody, payable, profit) and three flags per partner plus a `flagged` count for the dashboard tile later.
+
+## M4e working notes
+
+- **Property test across two farms** (`tests/cash/test_money_properties.py`): random mixes of opening balances, customer payments, expenses (all payers), transfers, money in, withdrawals, reimbursements, profit allocations, adjustments and reversals on Farm A and Farm B interleaved. After every step: the farm's journal debits equal credits; Farm Cash and every bank are never negative; account balances add up to 1010, 1020 and 1300; every 1300/2200/3100 line names a partner and every cash line its account; per-partner balances equal their lines recomputed independently. For transfers, expenses, withdrawals, reimbursements and short adjustments it also predicts whether the overdraft guard must refuse and fails if the system disagrees in either direction. Mutation-checked: with the guard disabled the test fails.
+- **Two farms at once with real threads:** both farms run four simultaneous 40 transfers out of 100; each farm approves exactly two and refuses two, independently.
+- **Document-type guard:** every registered type must declare what it locks, post lines, and keep the default overdraft and reversal guards.
+- The template and data-migration checks (`tests/expenses/test_heads.py`) already cover item 8; the migration itself ran on the dev database in M4a.
+
+## M4f working notes
+
+- **One form for money documents** (`frontend/src/pages/kit.tsx` `DocForm`): required fields and money checked as typed, one Idempotency-Key per attempt (renewed after a save), and for the Owner an "Approve now" box (default on) that sends `approve_now`; an Admin never sends it. The server's message (for example an overdraft) is shown as is.
+- **Expense "paid from"** is one list: Farm Cash, banks, each partner's custody, and "Paid personally by <partner>".
+- **Pending edits:** lists offer Edit (amount and note, audited by the server) on pending cash, expense, money-in, reimbursement, withdrawal and payment rows. Pending invoices get the full invoice form in edit mode (`/invoices/:id/edit`): lines, discount, date and pending payment lines are saved together; approved payment lines are shown read-only and never sent. Profit allocations edit the note only; to change the lines the Owner rejects and re-enters.
+- **Count to adjustment:** a count with a difference offers "Adjust the books", which saves a pending adjustment linked to that count for the Owner to approve.
+- **Not built:** reports and dashboard tiles (M6); partner login link screen (M7).
+
+## M5a/M5b notes (purchases)
+
+- `JournalLine.vendor` added; `PARTY_RULES["2100"] = "vendor"`. `_check_parties` now compares the set of parties given with the set the account expects, so any stray party is refused.
+- Purchase items carry a free-text `unit_label` (plan decision 1); no conversion, no stock.
+- Vendor FIFO reuses `payments/fifo.py`: debts are approved bills and VOBs; receipts are approved vendor payments and credit notes.
+- Credit notes are goods (priced lines, credited to each item's expense account) or discount (5800). They are not tied to a bill and have no quantity limit (decision 7).
+- A duplicate vendor bill number only warns (`duplicate_of` in the bill answer).
+- `purchases_enabled()` is the single switch point for the plan (always true until M8).
+- Vendor statement is credit-positive (what the farm owes), via the shared `_statement`.
+
+## M5c notes (refunds and returns)
+
+- Return limits are per **item** (finest grain; each item belongs to a category), as in the approved plan decision 4: eggs (Box 360, Tray 30, Egg 1) or Bags per item, plus money up to the invoice net total. Checked when typed (pending returns count) and at approval under the customer then invoice locks (only approved returns count). A return cannot be dated before its invoice; an inactive item may still be returned.
+- A return is a FIFO `direct_credit` on its own invoice; anything beyond the invoice's open amount becomes customer credit through the receipts that had paid it.
+- A refund is a FIFO debt (`RFD<id>`), so the credit it takes comes out of the receipts' leftover and every invoice status stays consistent. Limit: credit at typing (other pending refunds count) and at approval (approved only). A later payment reversal can leave a refund approved while the customer owes again (plan decision 3).
+- FR-A10: `Invoice.check_can_reverse` refuses while approved returns exist; a pending return on a reversed invoice cannot be approved.
+- `sales.build_lines(..., for_return=True)` is reused for return lines.
+
+## M6a notes (sales reports)
+
+- Sales reports are **document-based**: approved invoices by invoice date, approved returns by return date. A reversed document is left out completely (it nets to nothing), so a report for an old period does not change when something is reversed later; all-time totals still equal the ledger.
+- Item line amounts are before the invoice discount; discount is its own column. A Tray is 30 eggs (1 Box = 12 Trays = 360 Eggs).
+- CSV download is `?as=csv` (`format` is reserved by Django REST framework). Text cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading quote.
+- Reports are read-only GET endpoints for Owner and Admin; the carry-over entry (M6d) will be Owner only.

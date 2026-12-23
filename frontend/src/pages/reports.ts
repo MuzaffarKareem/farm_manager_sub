@@ -3,6 +3,8 @@ export interface ReportDef {
   key: string;            // /reports/<key> and /api/reports/<key>/
   title: string;
   topic: "Sales" | "Money" | "Partners & accounts" | "Month & year";
+  mode?: "period" | "asof" | "day";   // which date the report asks for (default: a period)
+  account?: boolean;                   // asks which Farm Cash / bank / custody account
   extra?: { name: string; label: string; options: { value: string; label: string }[] };
 }
 
@@ -15,6 +17,16 @@ export const REPORTS: ReportDef[] = [
     key: "payments-received", title: "Payments received", topic: "Sales",
     extra: { name: "group", label: "Group by", options: [{ value: "customer", label: "Customer" }, { value: "account", label: "Account" }] },
   },
+  { key: "cash-book", title: "Cash book", topic: "Money", account: true },
+  { key: "trial-balance", title: "Trial balance", topic: "Money", mode: "asof" },
+  { key: "money-check", title: "Money check", topic: "Money", mode: "asof" },
+  { key: "day-summary", title: "Day summary", topic: "Money", mode: "day" },
 ];
+
+/** Where each document type is listed, for the money check's drill-down. */
+export const DRILL: Record<string, string> = {
+  COB: "/cash", TRF: "/cash", ADJ: "/cash", PAY: "/payments", RFD: "/payments", MIN: "/money-in",
+  EXP: "/expenses", VPAY: "/vendor-payments", WDR: "/partners", RMB: "/partners",
+};
 
 export const TOPICS = ["Sales", "Money", "Partners & accounts", "Month & year"] as const;

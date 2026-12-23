@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
@@ -19,10 +19,33 @@ const DAILY = {
   totals: { date: "Total", eggs_sold: 12345, net: "12000.00" },
 };
 
+const CHECK = {
+  ...DAILY, key: "money-check", title: "Money check", period: null, as_of: "2026-11-06",
+  columns: [{ key: "line", label: "Line", kind: "text" }, { key: "amount", label: "Amount", kind: "money" }],
+  rows: [
+    { line: "Collected from customers", amount: "2800.00", _drill: "PAY" },
+    { line: "Difference (must be 0.00)", amount: "0.00", _strong: true },
+  ],
+  totals: null, ok: true, difference: "0.00",
+  sections: [{
+    title: "By account", totals: null,
+    columns: [{ key: "account", label: "Account", kind: "text" }, { key: "holds", label: "Holds", kind: "money" }],
+    rows: [{ account: "Farm Cash", holds: "10250.00" }],
+  }],
+};
+const BOOK = { ...CHECK, key: "cash-book", title: "Cash book: Farm Cash", ok: undefined, sections: [] };
+const ACCOUNTS = [
+  { id: 7, name: "Farm Cash", kind: "farm_cash" }, { id: 8, name: "Bank", kind: "bank" },
+];
+
 function mock(urls: string[] = []) {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     urls.push(url);
-    return new Response(JSON.stringify(DAILY), { status: 200 });
+    const path = url.split("?")[0];
+    const data = path === "/api/cash/accounts/" ? ACCOUNTS
+      : path === "/api/reports/money-check/" || path === "/api/reports/day-summary/" ? CHECK
+      : path === "/api/reports/cash-book/" ? BOOK : DAILY;
+    return new Response(JSON.stringify(data), { status: 200 });
   }));
   return urls;
 }
@@ -89,4 +112,47 @@ test("an unknown report says so", () => {
   mock();
   wrap("/reports/nonsense");
   expect(screen.getByText("Report not found.")).toBeInTheDocument();
+});
+
+test("the money check says the money agrees, links each line to its documents, and shows sections", async () => {
+  mock();
+  wrap("/reports/money-check");
+  expect(await screen.findByText("Money agrees: difference 0.00")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Collected from customers" })).toHaveAttribute("href", "/payments");
+  expect(screen.getByRole("heading", { name: "By account" })).toBeInTheDocument();
+  expect(screen.getByText("10,250.00")).toBeInTheDocument();
+  expect(screen.getByLabelText("As of")).toBeInTheDocument();
+});
+
+test("a disagreeing money check is called out", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    const data = url.startsWith("/api/cash/accounts/") ? ACCOUNTS : { ...CHECK, ok: false, difference: "1.00" };
+    return new Response(JSON.stringify(data), { status: 200 });
+  }));
+  wrap("/reports/money-check");
+  expect(await screen.findByText("Money does not agree: difference 1.00")).toBeInTheDocument();
+});
+
+test("the day summary moves a day at a time", async () => {
+  const urls = mock();
+  wrap("/reports/day-summary");
+  await screen.findByText("Money agrees: difference 0.00");
+  const day = screen.getByLabelText("Day") as HTMLInputElement;
+  const before = day.value;
+  await userEvent.click(screen.getByRole("button", { name: "Previous day" }));
+  await screen.findByText("Money agrees: difference 0.00");
+  expect(day.value < before).toBe(true);
+  expect(urls.some((u) => u.includes(`day=${day.value}`))).toBe(true);
+  await userEvent.click(screen.getByRole("button", { name: "Next day" }));
+  expect(day.value).toBe(before);
+});
+
+test("the cash book asks which account and sends it", async () => {
+  const urls = mock();
+  wrap("/reports/cash-book");
+  await screen.findByRole("option", { name: "Bank" });
+  await screen.findByText("Cash book: Farm Cash", { selector: "h2" });
+  expect(urls.some((u) => u.startsWith("/api/reports/cash-book/") && u.includes("account=7"))).toBe(true);
+  await userEvent.selectOptions(screen.getByLabelText("Account"), "8");
+  await waitFor(() => expect(urls.some((u) => u.includes("account=8"))).toBe(true));
 });

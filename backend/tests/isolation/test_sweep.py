@@ -370,7 +370,12 @@ REPORT_URLS = [
         "sales-by-customer",
         "payments-received",
     )
-] + [f"/api/reports/payments-received/?{_ALL}&group=account"]
+] + [
+    f"/api/reports/payments-received/?{_ALL}&group=account",
+    "/api/reports/trial-balance/?as_of=2099-12-31",
+    "/api/reports/money-check/?as_of=2099-12-31",
+    "/api/reports/day-summary/?day=2026-11-05",
+]
 
 
 def test_every_list_of_farm_b_is_free_of_farm_as_rows(two_farms: dict[str, Any]) -> None:
@@ -475,3 +480,13 @@ def test_control_farm_a_reaches_its_own_data_in_the_reports(two_farms: dict[str,
     assert (
         MARK not in b.get(f"/api/reports/sales-by-customer/?{_ALL}", HTTP_HOST=B).content.decode()
     )
+
+
+def test_the_cash_book_will_not_show_another_farms_account(two_farms: dict[str, Any]) -> None:
+    a, b = login(A, "owner"), login(B, "boss-b")
+    for account_id in two_farms["ids"]["accounts"]:
+        url = f"/api/reports/cash-book/?account={account_id}&{_ALL}"
+        assert a.get(url, HTTP_HOST=A).status_code == 200
+        r = b.get(url, HTTP_HOST=B)
+        assert r.status_code == 400, f"Farm B read Farm A's account {account_id}"
+        assert MARK not in r.content.decode()

@@ -7,7 +7,7 @@ from typing import Any
 
 from django.http import HttpResponse
 
-from .report import Report, cell
+from .report import Column, Report, cell
 
 _DANGEROUS = ("=", "+", "-", "@", "\t", "\r")
 
@@ -20,15 +20,25 @@ def safe(value: Any) -> Any:
     return value
 
 
+def _write(writer: Any, columns: list[Column], rows: list[dict[str, Any]], totals: Any) -> None:
+    writer.writerow([safe(c.label) for c in columns])
+    for row in rows:
+        writer.writerow([safe(_plain(cell(row.get(c.key)))) for c in columns])
+    if totals is not None:
+        writer.writerow([safe(_plain(cell(totals.get(c.key)))) for c in columns])
+
+
 def to_csv(report: Report) -> HttpResponse:
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{report.key}.csv"'
     writer = csv.writer(response)
-    writer.writerow([safe(c.label) for c in report.columns])
-    for row in report.rows:
-        writer.writerow([safe(_plain(cell(row.get(c.key)))) for c in report.columns])
-    if report.totals is not None:
-        writer.writerow([safe(_plain(cell(report.totals.get(c.key)))) for c in report.columns])
+    if report.columns:
+        _write(writer, report.columns, report.rows, report.totals)
+    for section in report.sections:
+        if report.columns or section is not report.sections[0]:
+            writer.writerow([])
+        writer.writerow([safe(section.title)])
+        _write(writer, section.columns, section.rows, section.totals)
     return response
 
 

@@ -26,6 +26,16 @@ class Column:
 
 
 @dataclass
+class Section:
+    """A further table under the main one (the day summary is mostly sections)."""
+
+    title: str
+    columns: list[Column]
+    rows: list[dict[str, Any]]
+    totals: dict[str, Any] | None = None
+
+
+@dataclass
 class Report:
     key: str
     title: str
@@ -35,11 +45,13 @@ class Report:
     totals: dict[str, Any] | None = None
     period: tuple[datetime.date, datetime.date] | None = None
     as_of: datetime.date | None = None
+    sections: list[Section] = field(default_factory=list)
     extra: dict[str, Any] = field(default_factory=dict)
 
 
 def money(value: Decimal) -> str:
-    return f"{value:.2f}"
+    """Exact two-decimal text; a zero is always "0.00", never "-0.00"."""
+    return f"{abs(value) if value == 0 else value:.2f}"
 
 
 def cell(value: Any) -> Any:

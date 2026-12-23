@@ -36,7 +36,8 @@ export function feedLineCents(rate: string, bags: string): number | null {
 
 export function money(text: string | number | null | undefined): string {
   if (text === null || text === undefined || text === "") return "";
-  const n = typeof text === "number" ? text : Number(text);
+  const raw = typeof text === "number" ? text : Number(text);
+  const n = raw === 0 ? 0 : raw; // never "-0.00"
   return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 

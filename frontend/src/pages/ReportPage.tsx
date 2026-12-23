@@ -3,23 +3,55 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { get } from "../api";
 import { money } from "../lib/money";
-import { REPORTS, TOPICS } from "./reports";
+import { useAccounts } from "./kit";
+import { DRILL, REPORTS, TOPICS } from "./reports";
 
 interface Column { key: string; label: string; kind: "text" | "money" | "int" | "date" | "rate" }
-interface Report {
+type Row = Record<string, string | number | boolean | null>;
+interface Table { columns: Column[]; rows: Row[]; totals: Record<string, string | number | null> | null }
+interface Report extends Table {
   key: string; title: string; basis: string; farm: string; printed: string;
   period: { from: string; to: string } | null; as_of: string | null;
-  columns: Column[]; rows: Record<string, string | number | null>[]; totals: Record<string, string | number | null> | null;
+  sections: (Table & { title: string })[];
+  balanced?: boolean; ok?: boolean; difference?: string; account?: { name: string };
 }
 
 const monthStart = () => { const d = new Date(); d.setDate(1); return d.toLocaleDateString("en-CA"); };
 const todayStr = () => new Date().toLocaleDateString("en-CA");
+const shift = (day: string, by: number) => {
+  const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + by); return d.toLocaleDateString("en-CA");
+};
 
-export function show(c: Column, v: string | number | null | undefined) {
+export function show(c: Column, v: string | number | boolean | null | undefined) {
   if (v === null || v === undefined || v === "") return "";
-  if (c.kind === "money" || c.kind === "rate") return money(v);
+  if (c.kind === "money" || c.kind === "rate") return money(v as string | number);
   if (c.kind === "int") return Number(v).toLocaleString("en-US");
   return String(v);
+}
+const left = (c: Column) => c.kind === "text" || c.kind === "date";
+
+function DataTable({ t }: { t: Table }) {
+  return (
+    <table>
+      <thead><tr>{t.columns.map((c) => <th key={c.key} className={left(c) ? "" : "num"}>{c.label}</th>)}</tr></thead>
+      <tbody>
+        {t.rows.length === 0 && <tr><td colSpan={t.columns.length}>Nothing.</td></tr>}
+        {t.rows.map((row, i) => (
+          <tr key={i} style={row._strong ? { fontWeight: 600 } : undefined}>
+            {t.columns.map((c, n) => (
+              <td key={c.key} className={left(c) ? "" : "num"}>
+                {n === 0 && typeof row._drill === "string" && DRILL[row._drill]
+                  ? <Link to={DRILL[row._drill]}>{show(c, row[c.key])}</Link> : show(c, row[c.key])}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+      {t.totals && (
+        <tfoot><tr>{t.columns.map((c) => <th key={c.key} className={left(c) ? "" : "num"}>{show(c, t.totals![c.key])}</th>)}</tr></tfoot>
+      )}
+    </table>
+  );
 }
 
 /** The reports index: grouped by topic (SRS 16). */
@@ -40,20 +72,32 @@ export function ReportsIndex() {
   );
 }
 
-/** One report: filters, table, totals, CSV, print on A4 with the farm, title, period and date. */
+/** One report: filters, tables, CSV, print on A4 with the farm, title, period and date. */
 export default function ReportPage() {
   const { key = "" } = useParams();
   const nav = useNavigate();
   const def = REPORTS.find((r) => r.key === key);
+  const mode = def?.mode ?? "period";
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(todayStr);
+  const [date, setDate] = useState(todayStr);
   const [extra, setExtra] = useState(def?.extra?.options[0].value ?? "");
-  const q = new URLSearchParams({ from, to });
+  const [account, setAccount] = useState("");
+  const accounts = useAccounts();
+  const first = accounts.data?.find((a) => a.kind === "farm_cash") ?? accounts.data?.[0];
+  const chosen = account || (first ? String(first.id) : "");
+
+  const q = new URLSearchParams();
+  if (mode === "period") { q.set("from", from); q.set("to", to); }
+  if (mode === "asof") q.set("as_of", date);
+  if (mode === "day") q.set("day", date);
   if (def?.extra) q.set(def.extra.name, extra);
+  if (def?.account && chosen) q.set("account", chosen);
+  const ready = !!def && (!def.account || !!chosen);
   const r = useQuery({
-    queryKey: ["report", key, from, to, extra],
+    queryKey: ["report", key, q.toString()],
     queryFn: () => get<Report>(`/api/reports/${key}/?${q}`),
-    enabled: !!def,
+    enabled: ready,
   });
   if (!def) return <p>Report not found.</p>;
   return (
@@ -68,8 +112,22 @@ export default function ReportPage() {
             ))}
           </select>
         </label>
-        <label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        {mode === "period" && <>
+          <label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+          <label>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        </>}
+        {mode !== "period" && <>
+          {mode === "day" && <button className="secondary" onClick={() => setDate(shift(date, -1))}>Previous day</button>}
+          <label>{mode === "day" ? "Day" : "As of"}<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          {mode === "day" && <button className="secondary" onClick={() => setDate(shift(date, 1))}>Next day</button>}
+        </>}
+        {def.account && (
+          <label>Account
+            <select value={chosen} onChange={(e) => setAccount(e.target.value)}>
+              {accounts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </label>
+        )}
         {def.extra && (
           <label>{def.extra.label}
             <select value={extra} onChange={(e) => setExtra(e.target.value)}>
@@ -81,24 +139,21 @@ export default function ReportPage() {
         <button onClick={() => window.print()}>Print</button>
       </div>
       <h1>{r.data?.farm ?? ""}</h1>
-      <h2>{def.title}</h2>
+      <h2>{r.data?.title ?? def.title}</h2>
       {r.data?.period && <p>Period: {r.data.period.from} to {r.data.period.to}</p>}
+      {r.data?.as_of && <p>{mode === "day" ? "Day" : "As of"}: {r.data.as_of}</p>}
       {r.data && <p className="muted">Printed {r.data.printed}. {r.data.basis}</p>}
-      {r.error && <p role="alert" className="error">{(r.error as Error).message}</p>}
-      {r.data && (
-        <table>
-          <thead><tr>{r.data.columns.map((c) => <th key={c.key} className={c.kind === "text" || c.kind === "date" ? "" : "num"}>{c.label}</th>)}</tr></thead>
-          <tbody>
-            {r.data.rows.length === 0 && <tr><td colSpan={r.data.columns.length}>Nothing in this period.</td></tr>}
-            {r.data.rows.map((row, i) => (
-              <tr key={i}>{r.data!.columns.map((c) => <td key={c.key} className={c.kind === "text" || c.kind === "date" ? "" : "num"}>{show(c, row[c.key])}</td>)}</tr>
-            ))}
-          </tbody>
-          {r.data.totals && (
-            <tfoot><tr>{r.data.columns.map((c) => <th key={c.key} className={c.kind === "text" || c.kind === "date" ? "" : "num"}>{show(c, r.data!.totals![c.key])}</th>)}</tr></tfoot>
-          )}
-        </table>
+      {r.data?.balanced !== undefined && (
+        <p role="status"><strong>{r.data.balanced ? "Balanced" : `Does not balance (difference ${r.data.difference})`}</strong></p>
       )}
+      {r.data?.ok !== undefined && (
+        <p role="status"><strong>{r.data.ok ? "Money agrees: difference 0.00" : `Money does not agree: difference ${r.data.difference}`}</strong></p>
+      )}
+      {r.error && <p role="alert" className="error">{(r.error as Error).message}</p>}
+      {r.data && r.data.columns.length > 0 && <DataTable t={r.data} />}
+      {(r.data?.sections ?? []).map((s) => (
+        <div key={s.title}><h3>{s.title}</h3><DataTable t={s} /></div>
+      ))}
     </section>
   );
 }

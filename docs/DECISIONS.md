@@ -122,3 +122,10 @@ Defaults are assumed and may be changed by the owner. Last updated 2026-12-21.
 - Item line amounts are before the invoice discount; discount is its own column. A Tray is 30 eggs (1 Box = 12 Trays = 360 Eggs).
 - CSV download is `?as=csv` (`format` is reserved by Django REST framework). Text cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading quote.
 - Reports are read-only GET endpoints for Owner and Admin; the carry-over entry (M6d) will be Owner only.
+
+## M6b notes (money reports)
+
+- A reversal entry carries the date of the entry it undoes, so a reversed document nets to nothing on its own date. Reports therefore count only **approved** documents (`apps/reports/live.py`); the day summary lists the reversals dated that day apart. (My plan sentence about "reversed after the date" turned out to be unnecessary.)
+- **Money check** builds "money we should have" per account from documents (opening balances, receipts, money in, transfers, cash over/short, vendor payments, cash expenses, withdrawals, reimbursements, refunds) and compares it with the journal balance. A test damages a payment's amount behind the ledger's back and confirms the check shows the difference. Expenses paid personally by a partner are not cash and are left out of the cash lines.
+- "Customers owe us" is the net balance of account 1200, so a customer's credit reduces it.
+- The day summary takes `?day=`; the money check and trial balance take `?as_of=`; the cash book takes `?account=` and a period.

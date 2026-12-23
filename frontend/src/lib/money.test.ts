@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { eggLineCents, feedLineCents, fromCents, toCents } from "./money";
+import { eggLineCents, feedLineCents, fromCents, money, toCents } from "./money";
 
 test("the SRS example: 1 Box + 6 Trays at 4000.00 is 6000.00", () => {
   expect(fromCents(eggLineCents("4000.00", "1", "6", "")!)).toBe("6000.00");
@@ -23,4 +23,9 @@ test("money text parsing is strict", () => {
   expect(toCents("12.5")).toBe(1250);
   expect(toCents("12.345")).toBeNull();
   expect(toCents("-1")).toBeNull();
+});
+
+test("a zero is never shown as negative", () => {
+  expect(money("-0.00")).toBe("0.00");
+  expect(money(-0)).toBe("0.00");
 });

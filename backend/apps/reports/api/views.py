@@ -12,10 +12,25 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.accounts.api.permissions import IsFarmStaff
-from apps.reports import sales
+from apps.reports import day, money, sales
 from apps.reports.csvout import to_csv
-from apps.reports.periods import farm_today, read_period
-from apps.reports.report import Report, ReportError, cell
+from apps.reports.periods import farm_today, read_as_of, read_period
+from apps.reports.report import Column, Report, ReportError, cell
+
+
+def _rows(columns: list[Column], rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Only the declared columns, plus any ``_hint`` key a row carries for the screen."""
+    return [
+        {
+            **{c.key: cell(r.get(c.key)) for c in columns},
+            **{k: v for k, v in r.items() if k[0] == "_"},
+        }
+        for r in rows
+    ]
+
+
+def _totals(columns: list[Column], totals: dict[str, Any] | None) -> dict[str, Any] | None:
+    return None if totals is None else {c.key: cell(totals.get(c.key)) for c in columns}
 
 
 def serialize(report: Report, farm_name: str, printed: Any) -> dict[str, Any]:
@@ -30,10 +45,17 @@ def serialize(report: Report, farm_name: str, printed: Any) -> dict[str, Any]:
         else None,
         "as_of": report.as_of.isoformat() if report.as_of else None,
         "columns": [{"key": c.key, "label": c.label, "kind": c.kind} for c in report.columns],
-        "rows": [{c.key: cell(r.get(c.key)) for c in report.columns} for r in report.rows],
-        "totals": None
-        if report.totals is None
-        else {c.key: cell(report.totals.get(c.key)) for c in report.columns},
+        "rows": _rows(report.columns, report.rows),
+        "totals": _totals(report.columns, report.totals),
+        "sections": [
+            {
+                "title": sec.title,
+                "columns": [{"key": c.key, "label": c.label, "kind": c.kind} for c in sec.columns],
+                "rows": _rows(sec.columns, sec.rows),
+                "totals": _totals(sec.columns, sec.totals),
+            }
+            for sec in report.sections
+        ],
     }
     out.update(report.extra)
     return out
@@ -81,3 +103,41 @@ def payments_received(request: Request) -> Response | HttpResponse:
         return sales.payments_received(read_period(request.query_params, today), group)
 
     return respond(request, build)
+
+
+@api_view(["GET"])
+@permission_classes([IsFarmStaff])
+def cash_book(request: Request) -> Response | HttpResponse:
+    return respond(
+        request,
+        lambda today: money.cash_book(
+            request.query_params.get("account"), read_period(request.query_params, today)
+        ),
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsFarmStaff])
+def trial_balance(request: Request) -> Response | HttpResponse:
+    return respond(
+        request, lambda today: money.trial_balance(read_as_of(request.query_params, today))
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsFarmStaff])
+def money_check(request: Request) -> Response | HttpResponse:
+    return respond(
+        request, lambda today: money.money_check(read_as_of(request.query_params, today))
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsFarmStaff])
+def day_summary(request: Request) -> Response | HttpResponse:
+    return respond(
+        request,
+        lambda today: day.day_summary(
+            read_as_of({"as_of": request.query_params.get("day")}, today)
+        ),
+    )

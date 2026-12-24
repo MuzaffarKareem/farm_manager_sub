@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-dom";
-import { ApiError, Me, get, signOut } from "./api";
+import { ApiError, Me, can, get, signOut } from "./api";
 import ApprovalQueue from "./pages/ApprovalQueue";
 import Dashboard from "./pages/Dashboard";
 import CashBank from "./pages/CashBank";
@@ -30,30 +30,38 @@ import ReportPage, { ReportsIndex } from "./pages/ReportPage";
 import ReturnForm from "./pages/ReturnForm";
 import Returns from "./pages/Returns";
 import VendorPayments from "./pages/VendorPayments";
+import Roles from "./pages/Roles";
+import Users from "./pages/Users";
 import Vendors from "./pages/Vendors";
 import { VendorStatement } from "./pages/Statement";
 
-export interface MenuItem { to: string; label: string; roles: Array<Me["role"]> }
+const VIEW_CODES = [
+  "sales.view", "payments.view", "returns.view", "purchases.view", "cash.view", "expenses.view",
+  "partners.view", "masters.view", "reports.view", "ledger.view", "audit.view",
+];
+export interface MenuItem { to: string; label: string; code: string | string[] }
 export const MENU: MenuItem[] = [
-  { to: "/dashboard", label: "Dashboard", roles: ["owner", "admin"] },
-  { to: "/approvals", label: "Approvals", roles: ["owner", "admin"] },
-  { to: "/invoices/new", label: "New invoice", roles: ["owner", "admin"] },
-  { to: "/invoices", label: "Invoices", roles: ["owner", "admin"] },
-  { to: "/payments", label: "Payments", roles: ["owner", "admin"] },
-  { to: "/customers", label: "Customers", roles: ["owner", "admin"] },
-  { to: "/returns", label: "Returns", roles: ["owner", "admin"] },
-  { to: "/bills/new", label: "New bill", roles: ["owner", "admin"] },
-  { to: "/bills", label: "Purchase bills", roles: ["owner", "admin"] },
-  { to: "/vendor-payments", label: "Vendor payments", roles: ["owner", "admin"] },
-  { to: "/credit-notes", label: "Vendor credit notes", roles: ["owner", "admin"] },
-  { to: "/vendors", label: "Vendors", roles: ["owner", "admin"] },
-  { to: "/purchase-items", label: "Purchase items", roles: ["owner", "admin"] },
-  { to: "/cash", label: "Cash & bank", roles: ["owner", "admin"] },
-  { to: "/expenses", label: "Expenses", roles: ["owner", "admin"] },
-  { to: "/money-in", label: "Money in", roles: ["owner", "admin"] },
-  { to: "/partners", label: "Partners", roles: ["owner", "admin"] },
-  { to: "/profit", label: "Profit & shares", roles: ["owner", "admin"] },
-  { to: "/reports", label: "Reports", roles: ["owner", "admin"] },
+  { to: "/dashboard", label: "Dashboard", code: "reports.view" },
+  { to: "/approvals", label: "Approvals", code: VIEW_CODES },
+  { to: "/invoices/new", label: "New invoice", code: "sales.create" },
+  { to: "/invoices", label: "Invoices", code: "sales.view" },
+  { to: "/payments", label: "Payments", code: "payments.view" },
+  { to: "/customers", label: "Customers", code: "masters.view" },
+  { to: "/returns", label: "Returns", code: "returns.view" },
+  { to: "/bills/new", label: "New bill", code: "purchases.create" },
+  { to: "/bills", label: "Purchase bills", code: "purchases.view" },
+  { to: "/vendor-payments", label: "Vendor payments", code: "purchases.view" },
+  { to: "/credit-notes", label: "Vendor credit notes", code: "purchases.view" },
+  { to: "/vendors", label: "Vendors", code: "masters.view" },
+  { to: "/purchase-items", label: "Purchase items", code: "masters.view" },
+  { to: "/cash", label: "Cash & bank", code: "cash.view" },
+  { to: "/expenses", label: "Expenses", code: "expenses.view" },
+  { to: "/money-in", label: "Money in", code: "expenses.view" },
+  { to: "/partners", label: "Partners", code: "partners.view" },
+  { to: "/profit", label: "Profit & shares", code: "partners.view" },
+  { to: "/reports", label: "Reports", code: "reports.view" },
+  { to: "/users", label: "People", code: "users.view" },
+  { to: "/roles", label: "Roles", code: "users.view" },
 ];
 
 function useTheme() {
@@ -72,7 +80,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
     <div className="shell">
       <nav aria-label="Main menu">
         <h2 className="farm">{me.farm}</h2>
-        {MENU.filter((m) => m.roles.includes(me.role)).map((m) => (
+        {MENU.filter((m) => can(me, m.code)).map((m) => (
           <NavLink key={m.to} to={m.to} end={m.to === "/invoices" || m.to === "/partners" || m.to === "/bills"}>{m.label}</NavLink>
         ))}
         <span style={{ flex: 1 }} />
@@ -115,6 +123,8 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           <Route path="/profit" element={<ProfitShares me={me} />} />
           <Route path="/reports" element={<ReportsIndex />} />
           <Route path="/reports/:key" element={<ReportPage me={me} />} />
+          <Route path="/users" element={<Users me={me} />} />
+          <Route path="/roles" element={<Roles me={me} />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

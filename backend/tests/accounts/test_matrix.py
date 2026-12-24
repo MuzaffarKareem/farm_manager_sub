@@ -112,7 +112,39 @@ for _name in (
     "expense-detail monthly-summary income-expenses cost-per-box dashboard"
 ).split():
     EXPECTED[f"api/reports/{_name}/"] = ("reports.view", None)
+EXPECTED.update(
+    {
+        "api/users/": ("users.view", "users.manage"),
+        "api/users/ownership/": ("users.manage", None),
+        "api/users/<int:pk>/": ("users.view", "users.manage"),
+        "api/users/<int:pk>/reset-password/": ("users.manage", None),
+        "api/users/<int:pk>/partner/": ("users.manage", None),
+        "api/users/<int:pk>/<str:action>/": ("users.manage", None),
+        "api/roles/": ("users.view", "users.manage"),
+        "api/roles/codes/": ("users.view", None),
+        "api/roles/<int:pk>/": ("users.manage", None),
+    }
+)
 QUEUE = "api/approvals/queue/"  # any view code; the answer is filtered by type (decision 4)
+# Routes open to a person holding ANY of the codes (decision 3: create codes unlock pickers).
+ANY: dict[str, set[str]] = {
+    QUEUE: set(VIEW_CODES),
+    "api/pickers/customers/": {"masters.view", "sales.create", "payments.create", "returns.create"},
+    "api/pickers/items/": {"masters.view", "sales.create", "returns.create"},
+    "api/pickers/accounts/": {
+        "masters.view",
+        "sales.create",
+        "payments.create",
+        "cash.create",
+        "expenses.create",
+        "partners.create",
+        "purchases.create",
+    },
+    "api/pickers/vendors/": {"masters.view", "purchases.create"},
+    "api/pickers/purchase-items/": {"masters.view", "purchases.create"},
+    "api/pickers/heads/": {"masters.view", "expenses.create"},
+    "api/pickers/partners/": {"partners.view", "partners.create", "expenses.create"},
+}
 
 
 def farm_routes() -> list[tuple[str, Any]]:
@@ -140,9 +172,9 @@ def test_every_route_has_a_guard_and_the_right_code() -> None:
     problems: list[str] = []
     for route, callback in farm_routes():
         guard = _guard(callback)
-        if route == QUEUE:
-            if getattr(guard, "any_codes", None) != frozenset(VIEW_CODES):
-                problems.append(f"{route}: queue must need any view code")
+        if route in ANY:
+            if getattr(guard, "any_codes", None) != frozenset(ANY[route]):
+                problems.append(f"{route}: needs any of {sorted(ANY[route])}")
             seen.add(route)
             continue
         if not hasattr(guard, "view_code"):
@@ -158,7 +190,7 @@ def test_every_route_has_a_guard_and_the_right_code() -> None:
                 f"{route}: guard is {guard.view_code}/{guard.write_code}, "
                 f"SRS table says {read}/{write or read}"
             )
-    stale = (set(EXPECTED) | {QUEUE}) - seen
+    stale = (set(EXPECTED) | set(ANY)) - seen
     assert not problems, "\n".join(problems)
     assert not stale, f"table lists routes that do not exist: {sorted(stale)}"
 
@@ -230,6 +262,7 @@ def people(farm_a: Farm) -> dict[str, set[str] | None]:
         apply_starter_template()
     custom: dict[str, set[str]] = {"viewer": set(VIEW_CODES), "nothing": set()}
     custom["entry"] = {"sales.create", "payments.create"}
+    custom["usersview"] = {"users.view"}
     for label, view, create in MODULES:
         custom["only-" + re.sub(r"\W+", "-", label.lower())[:30]] = {view, create or view}
     for name, codes in custom.items():
@@ -268,8 +301,8 @@ def test_role_by_route_matrix(people: dict[str, set[str] | None]) -> None:
     for route, callback in routes:
         url = sample_url(route)
         for method in methods_of(callback):
-            if route == QUEUE:
-                needed_any = set(VIEW_CODES)
+            if route in ANY:
+                needed_any = ANY[route]
             else:
                 read, write = EXPECTED[route]
                 needed = read if method == "get" else (write or read)
@@ -278,7 +311,7 @@ def test_role_by_route_matrix(people: dict[str, set[str] | None]) -> None:
                 failures.append(f"anonymous {method.upper()} {url} -> {status}")
             for name, codes in people.items():
                 got = call(clients[name], method, url)
-                if route == QUEUE:
+                if route in ANY:
                     allowed = name in ("owner", "admin") or bool(codes and codes & needed_any)
                 else:
                     allowed = expected_allowed(name, codes, needed)

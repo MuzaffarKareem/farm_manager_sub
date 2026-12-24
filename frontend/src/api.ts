@@ -28,7 +28,36 @@ export async function api<T>(method: string, path: string, body?: unknown, key?:
   return data as T;
 }
 
-export const get = <T,>(path: string) => api<T>("GET", path);
+// A person who may only CREATE documents is refused the full lists (they carry balances) and gets
+// the picker list of names and ids instead (SRS 17, decision 3 of M7).
+const PICKER_FALLBACK: Record<string, string> = {
+  "/api/masters/customers/": "/api/pickers/customers/",
+  "/api/masters/items/": "/api/pickers/items/",
+  "/api/cash/accounts/": "/api/pickers/accounts/",
+  "/api/purchases/vendors/": "/api/pickers/vendors/",
+  "/api/purchases/items/": "/api/pickers/purchase-items/",
+  "/api/expenses/heads/": "/api/pickers/heads/",
+  "/api/partners/": "/api/pickers/partners/",
+};
+
+export async function get<T>(path: string): Promise<T> {
+  try {
+    return await api<T>("GET", path);
+  } catch (e) {
+    const fallback = PICKER_FALLBACK[path];
+    if (!(e instanceof ApiError && e.status === 403 && fallback)) throw e;
+    const rows = await api<unknown[]>("GET", fallback);
+    return (path === "/api/partners/" ? { rows, flagged: 0 } : rows) as T;
+  }
+}
+
+/** Does the signed-in person hold this permission code? Owner and Admin fall back to their role
+ *  when a (test) payload carries no codes. Comfort only: the server is the guard. */
+export function can(me: Me, code: string | string[]): boolean {
+  const wanted = Array.isArray(code) ? code : [code];
+  if (me.permissions) return wanted.some((c) => me.permissions!.includes(c));
+  return me.role === "owner" || (me.role === "admin" && wanted.some((c) => c !== "users.manage"));
+}
 
 export async function getFarm(): Promise<{ name: string; currency_label: string }> {
   const r = await fetch("/api/auth/farm/");

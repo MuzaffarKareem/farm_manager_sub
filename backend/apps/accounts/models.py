@@ -55,6 +55,24 @@ class Person(AbstractBaseUser):
         return self.is_superuser
 
 
+class PersonFarm(models.Model):
+    """Which farms a person is an active member of. Platform table: no farm RLS, so it can answer
+    "does this person use more than one farm?" without leaving the current farm (FR-U-6, FR-U-3).
+    Kept in step by ``Membership.save`` and nothing else; it is on the explicit platform list in
+    ``apps/core/db_constraints.py``."""
+
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="farm_links")
+    farm = models.ForeignKey("farms.Farm", on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["person", "farm"], name="accounts_personfarm_uniq")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.person_id} in {self.farm_id}"
+
+
 class Role(FarmOwned):
     """A custom role built by the Owner from permission codes (FR-U-13). Owner and Admin are
     built in and have no row here."""
@@ -132,3 +150,8 @@ class Membership(FarmOwned):
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.farm_username = self.farm_username.strip().lower()
         super().save(*args, **kwargs)
+        # Keep the platform list of a person's farms in step (active memberships only).
+        if self.is_active:
+            PersonFarm.objects.get_or_create(person_id=self.person_id, farm_id=self.farm_id)
+        else:
+            PersonFarm.objects.filter(person_id=self.person_id, farm_id=self.farm_id).delete()

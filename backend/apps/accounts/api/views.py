@@ -59,7 +59,13 @@ def logout_view(request: Request) -> Response:
 def me(request: Request) -> Response:
     from apps.farms.models import FarmProfile
 
-    membership = Membership.objects.select_related("custom_role").get(person=request.user)
+    membership = (
+        Membership.objects.select_related("custom_role")
+        .filter(person=request.user, is_active=True)
+        .first()
+    )
+    if membership is None:  # deactivated while signed in: the session is over
+        return Response({"detail": "Sign in again."}, status=status.HTTP_403_FORBIDDEN)
     custom = membership.custom_role
     role_name = custom.name if custom else membership.get_role_display()
     profile = FarmProfile.objects.first()  # what documents print under the farm name

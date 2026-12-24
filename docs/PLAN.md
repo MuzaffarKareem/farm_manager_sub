@@ -425,3 +425,95 @@ Reports are grouped in the menu as Sales, Money, Partners & accounts, Month & ye
 ### 9.8 Not in M6
 
 Permissions and custom roles (M7); `require_writable` and plan switches (M8); farm logo in print headers, per-farm export and CSV import (M9); PDF files; stock keeping of any kind; automatic profit calculation.
+
+
+## 10. M7 plan: users and permissions (SRS 17; FR-U-1 to FR-U-18; Appendix A; tests of 22.4; M7 acceptance: "Matrix test and tests of 22.4 pass")
+
+Status: **plan only, awaiting your approval. No M7 code exists.** Nothing new is committed. The only package question is two-step sign-in (decision 9); everything else uses what is installed.
+
+### 10.1 Where we are today
+
+Roles are two fixed words on `Membership` (`owner`, `admin`). All 101 route guards are `IsFarmStaff` or `IsFarmOwner`; M2's `require_owner` already re-checks approve/reverse in the service. Sign-in is farm username + password with one error message, no lock, no farm switcher, no invitations; `Partner.membership` exists but nothing sets it. There is no audit-log browser yet. `Person` is a platform table; `Farm.status` exists but is used only from M8.
+
+### 10.2 Decisions I need from you (each has my recommendation)
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | How custom roles sit beside Owner and Admin (FR-U-13). | Owner and Admin stay built in (fixed, not editable). New farm tables `Role` (name, active) and `RolePermission` (role, code). `Membership.role` gains the value `custom` plus a nullable `custom_role` FK (same-farm composite key); a check constraint says `custom_role` is set exactly when role is `custom`. **Admin = every grantable code**; Owner = everything. A custom role can never hold an Owner-only code: refused in the service **and** by a database check against the fixed list of Owner-only codes. |
+| 2 | Plan-gating of custom roles ("Plan-gated", FR-U-13) before plans exist (M8). | M7 calls `has_feature(farm, "custom_roles")` through one function that returns true for every farm now. M8 swaps in the real plan check. No plan table in M7. |
+| 3 | A "Data entry" role has `sales.create` but must not see customers' balances, yet the invoice form needs a customer picker. | **Pickers:** a create code also unlocks read-only picker lists for what that form needs (names and ids only, no balances, limits or totals): `sales.create` / `payments.create` / `returns.create` gives customers, items, accounts (name only); `purchases.create` gives vendors, purchase items; `expenses.create` gives heads and accounts; `cash.create` accounts; `partners.create` partners. Full lists with balances need the `.view` code. Documented in one table and tested row by row. |
+| 4 | What the approval queue shows a custom role. | Only document types the person may view (`<module>.view`). Approve, reject, cancel and reverse need `approvals.decide` (Owner only, never grantable); everyone else sees the queue read-only, as Admin does today. |
+| 5 | Sign-in lock (FR-U-10): counted per farm username and per address. | 5 wrong passwords in 15 minutes lock that farm username **and** that address for 15 minutes, in a farm table `SignInFailure` (RLS, so it needs no platform exemption). The address count is therefore per farm. The lock answers with the **same** message as a wrong password (no one learns whether a name exists), and a lock-out is written to the farm's audit log. Numbers are settings, not code. |
+| 6 | Farm switcher across addresses (FR-U-3). | Sessions are host-only (FR-T11), so there is no shared login. The switcher only lists the person's farms from the platform table `PersonFarm(person, farm)` as links to each farm's own address, where they sign in with that farm's username and the same password. It shows only when the person has more than one farm. |
+| 7 | Invitations without e-mail (FR-U-7, D12). | `Invitation` farm table: role (or custom role), code stored **hashed**, expires in 7 days, used once. The Owner gets the code to read out. A **new** person opens the farm's join page, enters code, a farm username and a strong password. An **existing** person (already in another farm) signs in there, opens "Join another farm" and enters the new farm's address and code; the service resolves the farm from `FarmDomain`, checks the code under that farm's context, and adds the membership and `PersonFarm`. The Owner can never attach someone by typing a name. |
+| 8 | Support access (FR section 17.7) with the console not built until M9. | M7 builds the rules and the Owner side: platform table `SupportAccessGrant` (farm, granted by, starts, ends, ended early), an "Allow support" / "End support" control for the Owner (default 24 hours), and the **guard**: a platform operator holds no membership, so a request is served only if the host's farm has an active grant, **GET only**, with a "Support session" banner flag in `/api/auth/me/`, and **every** operator request is written to that farm's own audit log with the operator's name. The operator's entry screen is M9; M7 tests the grant by an API token exchange so nothing is left untested. |
+| 9 | Two-step sign-in (FR-U-11, "assumed: required for Owners on paid plans; needs a package, ask first"). | **Not in M7.** It needs a package (`pyotp` or `django-otp`) and a paid-plan rule that does not exist until M8. I recommend deciding it together with M8. Tell me if you want it now and which package. |
+| 10 | Audit log browser (FR-U-18; the table exists since M1, there is no screen or API). | Add it in M7 (needed for `audit.view`, and lock-outs and role changes must be visible): newest first, filters for date, user and text, read-only, paged. |
+| 11 | Password reset by the Owner (FR-U-6). | Allowed only for a person with **no membership in another farm** (checked in the service, by a platform read of `PersonFarm`). Anyone else gets the plain message "This person uses more than one farm and resets their own password." Self-service change of one's own password screen is added. No e-mail reset in version 1. |
+
+### 10.3 What M7 adds to earlier code
+
+- **`HasPermission(code)`** replaces `IsFarmStaff` / `IsFarmOwner` on every route (101 uses in 13 files). Codes are those of Appendix A plus the Owner-only ones. A route with no `HasPermission` fails a guard test, like the other build guards.
+- Owner and Admin are checked through the same function as custom roles, so there is **one** code path; a person's codes are loaded once per request.
+- `require_owner` stays in services as the second check for `approvals.decide`, `partners.allocate_profit`, `reports.carry_over_edit`, `users.manage` and `subscription.manage` (the last is used from M8).
+- `/api/auth/me/` also returns the person's permission codes, so the menu hides what they cannot use (comfort only; the server is the guard, FR-U-15).
+
+### 10.4 New and changed tables
+
+| Table | Scope | Notes |
+|---|---|---|
+| `Role`, `RolePermission` | farm (RLS, composite keys) | `RolePermission.code` has a check constraint that refuses the Owner-only codes. |
+| `Membership` (changed) | farm | adds `custom_role`; constraint above; still one Owner per farm and one membership per person per farm. |
+| `Invitation` | farm | hashed code, role, expiry, used by and when. |
+| `SignInFailure` | farm | username, address, time; old rows pruned on sign-in. |
+| `PersonFarm` | platform (no farm RLS) | `(person, farm)` only; kept in step with `Membership` by the services that add and deactivate memberships. Because it carries a `farm` column it goes on the existing explicit platform exemption list (the same decision as `farms_farmdomain`; I will add it to `docs/DECISIONS.md`). |
+| `SupportAccessGrant` | platform | as above. Also gets the exemption entry. |
+
+### 10.5 The rules, made precise
+
+1. Owner and Admin keep exactly today's rights (the 17.4 matrix), checked by the new matrix test, so nothing changes for existing farms.
+2. One Owner per farm; ownership moves only when the Owner names another **active** member and confirms with their password; audited; the old Owner becomes Admin in the same transaction.
+3. A person is deactivated by deactivating the membership (and ending their sessions for this farm); nothing is deleted; audit keeps their name. The last active Owner cannot be deactivated.
+4. A person's partner link: the users screen has "Link to partner" (the partner-login screen). A partner has at most one login and a login at most one partner; both are **data**, not a role, so a partner's login uses whatever role the Owner gives it (FR section 3).
+5. Every role change, deactivation, ownership move, invitation, lock-out and support grant writes a farm audit event with before and after (FR-U-17).
+6. The app login, not the code, still decides what data exists: RLS stays the isolation wall; permissions only narrow within a farm.
+7. A custom role's permissions are changed only by the Owner; the change takes effect on the person's next request.
+
+### 10.6 API and screens
+
+- `GET/POST /api/users/` (list: Owner and Admin; change: Owner), role change, deactivate, reset password (decision 11), link/unlink partner, `POST /api/users/ownership/`.
+- `GET/POST/PUT /api/roles/` and a permission picker grouped by module as in Appendix A.
+- `POST /api/invitations/` (Owner), `POST /api/auth/join/` (new person), `POST /api/auth/accept-invitation/` (signed-in person), `GET /api/auth/farms/` (switcher).
+- `POST /api/support/allow/`, `POST /api/support/end/`, `GET /api/support/` (Owner).
+- `GET /api/audit/` (`audit.view`; paged and filtered).
+- Screens: **Users** (list, add with first password, role, deactivate, reset password, partner link, ownership transfer), **Roles** (create and edit custom roles with ticks per module), **Invitations**, **Join**, **Farm switcher** (top bar, only when more than one farm), **Support access**, **Audit log**, **Change my password**. `registry.ts` updated per step; the menu follows the codes.
+
+### 10.7 Tests first (restricted login; isolation never skipped)
+
+1. **Role-by-route matrix (FR-U-16):** every route in the URL configuration, called as: anonymous, Owner, Admin, a custom role with all codes of one module, a custom role with the view code only, a custom role with nothing, a person of another farm, a deactivated person, and an operator with and without a grant. The expected answer is read from one declared table (route → code, method) and compared with SRS 17.4; a route missing from the table fails the build.
+2. **Owner-only codes:** a custom role can never hold `approvals.decide`, `partners.allocate_profit`, `reports.carry_over_edit`, `users.manage`, `subscription.manage`, `settings.branding`: refused by the service, by the API and by the database check (raw SQL as the owner role too).
+3. **Services re-check:** approving, reversing, allocating profit, editing leftover stock, managing users as a non-Owner whose screen was somehow allowed gets the service refusal (like M2's `require_owner` tests).
+4. **One Owner per farm; ownership move** with and without the password; last Owner cannot be deactivated.
+5. **Owner cannot reset a multi-farm person's password**; can reset a single-farm person's; password rules (10+ characters, validators).
+6. **Invitation flow:** wrong, used and expired codes (all the same message), the 7-day expiry, new person, existing person joining a second farm, the Owner cannot attach a person by name, a code of Farm A is useless on Farm B.
+7. **Sign-in lock:** five failures lock name and address; message equals the wrong-password message; locks expire; a lock in Farm A does not lock Farm B; audited.
+8. **Pickers (decision 3):** each create code returns only names and ids from its pickers and gets 403 on the full lists.
+9. **Approval queue by role** (decision 4).
+10. **Support access:** read-only (POST refused), time-limited, ended by the Owner, every operator request in the farm's own log with the operator's name, banner flag present, not reachable without a grant, Farm B unaffected.
+11. **Cross-farm:** the isolation sweep gains every new route; users, roles, invitations, grants and audit rows of another farm never appear; `PersonFarm` shows a person only their own farms.
+12. **Front end:** users, roles (ticks per module), invitation, join, switcher visible only with two farms, menu hides what a role cannot use, support banner, audit filters.
+
+### 10.8 Build order (each phase end to end, tests green, one confirmation from you at the end of each)
+
+- **M7a:** `Role`, `RolePermission`, `Membership.custom_role`, the permission-code module and `HasPermission`; switch all 101 route guards; permission list in `/api/auth/me/`; the matrix test (first version) and the guard that fails on an unguarded route.
+- **M7b:** Users API and screen (add, role, deactivate, reset password, partner link, ownership transfer) and Roles screen; Owner-only tests; menu follows codes; pickers.
+- **M7c:** invitations, join, `PersonFarm`, farm switcher, change my password.
+- **M7d:** sign-in lock with `SignInFailure` and the lock-out audit events.
+- **M7e:** support access (grants, guard, audit into the farm's log, banner, Owner screen) and the audit-log browser.
+- **M7f:** full matrix over every route, 22.4 tests complete, isolation sweep, full backend run (in the background), `docs/M7_REPORT.md`, commit and push.
+
+I commit and push once at the end of each phase, as for M6.
+
+### 10.9 Not in M7
+
+Plans, states, `require_writable`, seat limits, feature flags other than the stub (M8); two-step sign-in (decision 9, with M8); the platform console, operator sign-in screen, farm creation and onboarding, branding, CSV import, per-farm export (M9); e-mail sending of any kind (D12); password reset by e-mail.

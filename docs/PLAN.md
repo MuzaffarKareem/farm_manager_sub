@@ -517,3 +517,88 @@ I commit and push once at the end of each phase, as for M6.
 ### 10.9 Not in M7
 
 Plans, states, `require_writable`, seat limits, feature flags other than the stub (M8); two-step sign-in (decision 9, with M8); the platform console, operator sign-in screen, farm creation and onboarding, branding, CSV import, per-farm export (M9); e-mail sending of any kind (D12); password reset by e-mail.
+
+## 11. M8 plan: subscriptions (SRS 18; FR-B1 to FR-B7; 18.4 guards; tests of 22.4; M8 acceptance: "State table tested row by row")
+
+Status: **plan only, awaiting your approval. No M8 code exists.** Needs no new package unless you ask for two-step sign-in (decision 11).
+
+### 11.1 Where we are today
+
+`Farm.status` (active, suspended, cancelled) exists but nothing sets or reads it. `has_feature(farm, "custom_roles")` is a stub that says yes; it is already called where custom roles are created. There are no plans, subscriptions, billing records or seat limits. Every posting service starts with `require_member` or `require_owner`; there is no write guard. `Membership.save` already keeps `PersonFarm` in step, so it is the natural place for a people counter. Platform operators work only through Django admin on the platform address; the console is M9.
+
+### 11.2 Decisions I need from you (each has my recommendation)
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | Where the state lives, and how time moves it (Trial ends, Past due, grace). | A platform `Subscription` row per farm holds the stored state and its dates. The guard does not trust the stored state alone: `effective_state(subscription, now)` works it out from the dates (trial end, paid-until, grace days), so a farm is read-only the moment it must be even if no scheduled job ran. A command `evaluate_subscriptions` writes the result back and the audit rows; a scheduler for it comes with deployment (M10). |
+| 2 | Trial and grace lengths (D10). | Fields on the plan row, defaults from the SRS: trial 30 days, grace 14 days. You can change them in the plan editor without a code change. |
+| 3 | Plan prices. | Plan rows are seeded with the limits of 18.1 (people 2, 3, 6, 15; purchases, custom roles, own domain flags) and **no price**: the operator types the amount on each invoice. Tell me if you want prices stored on the plan; I need the amounts and the currency. |
+| 4 | Billing records (FR-B5). | `SubscriptionInvoice` and `SubscriptionPayment` are platform tables that never touch a farm's ledger (a test checks the journal is unchanged). **Append-only**, by trigger, like the audit log: a mistake is a credit note (an invoice row of kind `credit_note` pointing at the invoice) or a reversing payment row. The amount paid is added up from payment rows, never stored. |
+| 5 | Operator tools in M8. | Services plus Django admin pages on the platform address (plans, subscriptions, invoices, payments, with buttons for extend trial, suspend, reactivate, cancel, record payment) and a platform audit table `PlatformAuditEvent` (append-only) written by every one of them. The real console screens stay in M9. |
+| 6 | Farms that already exist (demo farm, tests). | Creating any `Farm` also creates its Trial subscription in the same transaction (30 days), so no farm can exist without one. A migration gives the existing farms a Trial from the day it runs. A farm with no subscription row is treated as read-only (fails closed). |
+| 7 | The write guard (FR-B2, 18.4). | `require_writable(farm)` is the **first** line of every public service function that changes data (about 60). Because that is easy to forget, a build test reads `services.py` of every app and fails if a function that takes `actor` and writes has neither the guard nor an entry on a short written exemption list (sign-in, change my password, support access). A write already running finishes; the guard runs only at the start. Blocked answers say what to do ("This farm's subscription is suspended; the Owner can see Subscription."). |
+| 8 | Sign-in per state. | Trial, Active, Past due: everyone. Suspended: Owner and Admin only (custom roles are refused after the right password). Cancelled: Owner only. Support grants and per-farm export (M10) are never gated. |
+| 9 | Seats (FR-B1 counts people, never records). | Seats used = active memberships, Owner included, kept in a platform counter `FarmUsage.people` updated by `Membership.save` in the same transaction, so the platform never reads farm tables. `require_seat` runs when adding a person, when an invitation is used, when a deactivated person is reactivated, and when an invitation is created (waiting invitations reserve a seat). Moving to a smaller plan never removes anyone; the farm simply cannot add until it is under the limit. |
+| 10 | Feature flags. | `has_feature` reads the plan's feature rows: `purchases`, `custom_roles`, `own_domain`, `export`, `two_step`. **Purchases on credit** off blocks creating (vendors, bills, vendor payments, credit notes, vendor opening balances) and hides "New bill" in the menu, but old purchase records stay readable (nothing is hidden or lost). `custom_roles` off blocks creating or editing roles; roles already in use keep working. `own_domain` is only a flag until M9. |
+| 11 | Two-step sign-in (FR-U-11). | Still needs a package (`pyotp`: about 300 lines, pure Python, no other dependencies). I recommend a separate optional phase M8g **only if you say yes**, with a one-time QR set-up, ten backup codes, "required for the Owner" on Standard and Business and optional elsewhere. Without a yes it stays out and is recorded as not built. |
+| 12 | After cancelling (D11). | M8 records `cancelled_at` and keeps all data; it deletes nothing. How long a cancelled farm stays readable and when permanent deletion on request may happen is for you to set; I will ask when per-farm export is built (M10). |
+| 13 | "Export still works while suspended" (22.4). | Export itself is M10. M8 builds the rule (the write guard never applies to export) and a test that any route named `export` is allowed in every state; the full export test is added in M10. |
+
+### 11.3 Tables (all platform tables; each with a farm column joins the explicit exemption list in `db_constraints.py`)
+
+| Table | Notes |
+|---|---|
+| `Plan` | code, name, period days, grace days, max people, active; seeded Trial, Basic, Standard, Business. |
+| `PlanFeature` | plan, feature key, value (on/off or "optional", "required_owner" for two-step). |
+| `Subscription` | one per farm: plan, state, trial end, period start and end, cancel-at-period-end, cancelled at, state changed at. |
+| `SubscriptionInvoice` | farm, number, period, amount, due date, kind (invoice or credit note), credit-for link. Append-only. |
+| `SubscriptionPayment` | farm, invoice, amount, date, method, reference, kind (payment or reversal). Append-only. |
+| `FarmUsage` | farm, people counter (active memberships), last activity. |
+| `PlatformAuditEvent` | who (operator), what, farm, before, after, when. Append-only. |
+
+### 11.4 The state table, made precise
+
+| From | Event | To |
+|---|---|---|
+| Trial | operator records a payment on a chosen plan | Active |
+| Trial | trial end passes with no plan | Suspended |
+| Active | paid-until passes with no payment | Past due |
+| Past due | payment recorded | Active |
+| Past due | grace days pass | Suspended |
+| Suspended | payment recorded | Active |
+| Trial, Active, Past due, Suspended | Owner cancels (trial: at once; others: at the end of the paid period) | Cancelled |
+| Cancelled | farm returns and pays | Active |
+| any | operator suspends or reactivates by hand | Suspended / back to the computed state |
+
+Every other pair is refused (a test lists them). Per state, the permissions are exactly the table of 18.2 (sign in, view/print/export, create/edit, approve/reverse, banner); the Owner banner for Past due names the pay-by date, Trial shows days left, Suspended and Cancelled say read-only. `Farm.status` is written only by the subscription service (one writer).
+
+### 11.5 API and screens
+
+`GET /api/subscription/` (Owner only, code `subscription.manage`): plan, state, days left, people used and allowed, features, this farm's invoices and payments (read from platform tables filtered by the request's farm, with a cross-farm test). `POST /api/subscription/cancel/` and `/keep/` (undo a pending cancel). `/api/auth/me/` gains a `subscription` block (state, banner text, pay-by or days-left) for every role; the front end shows the banner on every screen, a **Subscription** page for the Owner (plan, people, invoices, payments, cancel) and greys out what a state forbids.
+
+### 11.6 Tests first (restricted login; isolation never skipped)
+
+1. **State table row by row** (22.4): for each of the five states, sign in as Owner, Admin, custom role; view, print and CSV; create, edit pending, approve, reverse, add person: expected yes or no from the table, with a controllable clock.
+2. **Transition table**: every allowed row, every refused pair, time-driven moves (trial end, paid-until, grace) with the clock, `evaluate_subscriptions` idempotent, `effective_state` correct without it.
+3. **Guard coverage**: the build test that finds an unguarded writing service; the guard runs once at the start; a posting already running finishes after the state flips.
+4. **Seats**: add, invite (waiting invitations reserve), accept, reactivate, Owner counted, downgrade keeps people, counter equals active memberships after every kind of change.
+5. **Feature flags**: purchases and custom roles on and off per plan; old data still readable; menu flag.
+6. **Billing**: invoices and payments append-only (raw SQL refused), credit note and reversal, paid amount derived, payment moves Past due or Suspended to Active and extends the period, the farm's journal is unchanged, every platform action in `PlatformAuditEvent`.
+7. **Owner flow**: cancel in trial at once, cancel when paid at period end, undo, return and pay.
+8. **Isolation**: the Subscription page and `me` show only the farm's own records; the exemption list is explicit; `check_rls` clean; the matrix and sweep gain the new routes.
+9. **Front end**: banner per state and role, Subscription page, greyed actions.
+
+### 11.7 Build order (each phase end to end, tests green, one confirmation from you at the end of each)
+
+- **M8a:** plans, plan features, subscription, usage, platform audit tables; seeding; Trial created with every farm; state machine, `effective_state`, `evaluate_subscriptions`; transition tests row by row.
+- **M8b:** `require_writable` in every writing service with the coverage test; sign-in rules; blocked answers; the state-by-action tests.
+- **M8c:** `FarmUsage`, `require_seat`, real `has_feature`, gating of purchases and custom roles, menu flags; tests.
+- **M8d:** billing records (append-only), operator services, Django admin pages, payment moves the state; tests.
+- **M8e:** Subscription API and screen, banners, cancel and undo; tests.
+- **M8f:** full backend run (in the background), `docs/M8_REPORT.md`, commit and push. **M8g** (two-step sign-in) only if you approve the package.
+
+One commit and push at the end of each phase, as before.
+
+### 11.8 Not in M8
+
+Platform console screens, `provision_farm`, onboarding, branding, CSV import (M9); per-farm export itself, scheduler, backups, throttling (M10); payment gateway, e-mail reminders, own-domain handling beyond the flag; deleting any data.

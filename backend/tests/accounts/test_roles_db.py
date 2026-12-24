@@ -116,3 +116,20 @@ def test_a_role_change_shows_on_the_next_request(farm_a: Farm) -> None:
     with farm_context(farm_a):
         Role.objects.filter(pk=role.pk).update(is_active=False)
     assert client.get("/api/payments/", HTTP_HOST=host).status_code == 403
+
+
+def test_a_farm_can_never_have_two_owners(farm_a: Farm) -> None:
+    """FR-U-9, SRS 22.4: exactly one Owner per farm, by a partial unique index."""
+    make_member(farm_a, "owner", role="owner")
+    second = Person.objects.create_person(password=PASSWORD)
+    with farm_context(farm_a):
+        with pytest.raises(IntegrityError), transaction.atomic():
+            Membership.objects.create(person=second, role="owner", farm_username="usurper")
+        with pytest.raises(IntegrityError), transaction.atomic(), connection.cursor() as cur:
+            cur.execute(
+                "INSERT INTO accounts_membership "
+                "(farm_id, person_id, role, farm_username, is_active) "
+                "VALUES (%s, %s, 'owner', 'usurper2', true)",
+                [farm_a.pk, second.pk],
+            )
+        assert Membership.objects.filter(role="owner").count() == 1

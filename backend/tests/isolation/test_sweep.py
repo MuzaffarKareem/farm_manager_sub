@@ -499,3 +499,51 @@ def test_the_cash_book_will_not_show_another_farms_account(two_farms: dict[str, 
         r = b.get(url, HTTP_HOST=B)
         assert r.status_code == 400, f"Farm B read Farm A's account {account_id}"
         assert MARK not in r.content.decode()
+
+
+def test_people_roles_invitations_audit_support_and_pickers_never_cross(
+    two_farms: dict[str, Any],
+) -> None:
+    """M7: everything the users screens list is per farm. Farm A holds marked rows of each kind;
+    Farm B's owner must never see one, while Farm A's own owner does (the control)."""
+    a, b = login(A, "owner"), login(B, "boss-b")
+
+    def post(c: Any, host: str, url: str, data: dict[str, Any]) -> Any:
+        r = c.post(url, json.dumps(data), content_type="application/json", HTTP_HOST=host)
+        assert r.status_code in (200, 201), (url, r.content)
+        return r
+
+    role = post(a, A, "/api/roles/", {"name": f"{MARK} role", "codes": ["sales.view"]}).json()
+    post(
+        a,
+        A,
+        "/api/users/",
+        {
+            "farm_username": "zzmarka-user",
+            "password": "a-very-long-secret-7",
+            "role": "custom",
+            "custom_role_id": role["id"],
+        },
+    )
+    post(a, A, "/api/invitations/", {"role": "custom", "custom_role_id": role["id"]})
+    post(a, A, "/api/support/allow/", {"hours": 2})
+    urls = [
+        "/api/users/",
+        "/api/roles/",
+        "/api/invitations/",
+        "/api/support/",
+        "/api/audit/?page_size=200",
+        "/api/pickers/customers/",
+        "/api/pickers/items/",
+        "/api/pickers/accounts/",
+        "/api/pickers/partners/",
+        "/api/auth/farms/",
+    ]
+    for url in urls:
+        text_b = b.get(url, HTTP_HOST=B).content.decode()
+        assert MARK.lower() not in text_b.lower(), f"{url} shows Farm A's data to Farm B"
+    for url in urls[:3] + urls[4:6]:  # control: the same lists do show the marked rows to Farm A
+        assert MARK.lower() in a.get(url, HTTP_HOST=A).content.decode().lower(), url
+    assert a.get("/api/support/", HTTP_HOST=A).json()["active"] is not None  # control
+    assert b.get("/api/support/", HTTP_HOST=B).json()["active"] is None
+    assert [x["name"] for x in b.get("/api/auth/farms/", HTTP_HOST=B).json()] == ["Farm B"]

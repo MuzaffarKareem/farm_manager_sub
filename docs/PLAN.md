@@ -602,3 +602,67 @@ One commit and push at the end of each phase, as before.
 ### 11.8 Not in M8
 
 Platform console screens, `provision_farm`, onboarding, branding, CSV import (M9); per-farm export itself, scheduler, backups, throttling (M10); payment gateway, e-mail reminders, own-domain handling beyond the flag; deleting any data.
+
+## 12. M9 plan: onboarding, platform console, import, branding, go-live (SRS 19; FR-O1 to O3, FR-BR1 to BR4, FR-PL1, FR-L1; M9 acceptance: "Template equals seeded data; a new farm reaches Balanced; two farms look different")
+
+Status: **plan only, awaiting your approval. No M9 code exists.** M8 is finishing in parallel (its final full run is in progress; its report and the single M8a to M8f commit follow when it is green). The one open M8 question is still two-step sign-in (item 12 below).
+
+### 12.1 Where we are today
+
+There is a starter template (`apps/farms/starter.py`) that fills the current farm, and `FarmProfile` (address, phone). Farms are created only by hand in tests and the dev database. Platform operators exist as `Person` rows with the platform flag, but have no sign-in screen: the platform address serves only health, Django admin and the support-token endpoint, and the M8 billing pages live in Django admin. A farm's name shows on sign-in and the tab; print headers show whatever each page was given; there is no logo, palette or currency label setting for the Owner; the client address for the sign-in lock is `REMOTE_ADDR` only.
+
+### 12.2 Decisions I need from you (each has my recommendation)
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | Console technology. | Real console screens in the same React app, shown only when the page is opened on the platform address, over a separate API `/api/platform/...` that serves the operator only. Django admin stays as a back-stop for me and is not the product. FR-PL1 is enforced by a test: no console answer contains a farm record, amount, customer or partner name. |
+| 2 | Operator sign-in. | `POST /api/platform/login/` (login name and password), host-only cookie on the platform address, CSRF, own lock table (five wrong tries in 15 minutes, same rule as farms), audited in the platform log. Two-step for operators is part of item 12 if you approve the package. |
+| 3 | The Owner's first password at provisioning. | The operator types one or lets the system generate it; it is shown once on the "farm created" screen and never stored in clear. The Owner is **forced to choose a new password at first sign-in** (a `must_change_password` flag on the person, cleared by the change). Invitation link by e-mail stays out until e-mail exists (D12). |
+| 4 | Address rules. | Subdomain only, one label: 3 to 40 letters, digits and hyphens, no leading or trailing hyphen, not on the reserved list (`www api admin platform app static mail support help billing console root`, and the platform host's own name), unique, lower-cased. The domain suffix is a setting (`FARM_DOMAIN_SUFFIX`, no default farm name anywhere). Own domain (Business plan only) is added by the operator after checking the plan feature; DNS and certificates are deployment (M10). |
+| 5 | Logo. | Upload PNG or JPEG only, up to 200 KB, 40 to 1000 pixels each side, checked by file signature and decoded size without a new package (a small header reader), stored in the database (`FarmProfile.logo`), served from the farm's own address with `nosniff`, never SVG (script risk). If you would rather store files on disk or in object storage, say so; that changes M10 backups. |
+| 6 | Palettes. | Six fixed palettes, each with a light and a dark variant. A test computes the contrast ratio of text on background, links and buttons (at least 4.5 to 1) for every pair and fails the build if a palette is below it. The Owner chooses one; no free colour pickers (FR-BR1). |
+| 7 | What the Owner may edit. | New code `settings.branding` (already in the Owner-only list): farm display name, logo, palette, phone, address, currency label (up to 10 characters, label only, no conversion), time zone (a list of valid names). Changes are audited in the farm's log. |
+| 8 | CSV import (FR-O3). | Customers, vendors, purchase items. Two steps: **check** (nothing saved; every row's problem listed) then **import** (all rows or none, in one transaction, through the existing master services, so every rule and audit line applies). Up to 2,000 rows and 1 MB; UTF-8; formula-injection characters stripped on the way in. An optional opening-balance column creates an ordinary pending opening-balance document, so the Owner still approves it. Names that already exist are reported, not duplicated. |
+| 9 | Announcements (console list). | A platform table with text, audience (all farms, or one farm), start and end. Shown as a line under the subscription banner. Plain text only. |
+| 10 | Platform health. | Console shows: last migration applied, count of farms by state, count of open support grants, and the last-backup line as "not set up yet" until M10 supplies it. Error counts need monitoring, which is M10; M9 shows the count of server errors recorded by a tiny counter in the platform log (one row per 5xx, no request body). |
+| 11 | Client address behind a proxy. | New setting `TRUSTED_PROXY_COUNT` (default 0). With 0, `REMOTE_ADDR` only, as today. With N, the Nth address from the right of `X-Forwarded-For` is used; a test sends forged headers and shows they are ignored at 0 and cannot push the real address out at N. The sign-in lock and the support-request log both use it. |
+| 12 | Two-step sign-in (still open from M8). | Needs one small package (`pyotp`). **Recommended: yes, as a separate optional phase M9g after M9f**, Owners first (required on Standard and Business plans, optional elsewhere), operators too. If you say no it stays out and is recorded as not built. |
+
+### 12.3 Tables and code (new platform tables with a farm column join the explicit list in `db_constraints.py`)
+
+| Item | Notes |
+|---|---|
+| `Person.must_change_password` | Added by migration; sign-in and every request answer "choose a new password" until cleared. |
+| `PlatformSignInFailure` | Operator sign-in lock rows (no farm column). |
+| `Announcement` | Text, audience (all or one farm), starts, ends, created by. Append-only edits are not needed; an announcement is ended, not edited. |
+| `FarmProfile` (farm table) | Gains `display_name`, `logo` (bytes), `logo_type`, `palette`, `currency_label` stays on `Farm`. RLS already applies. |
+| `ServerError` | Platform table: time and route name only, for the health count. |
+| `apps/onboarding/` | `provision_farm()`, address rules, the golden template, CSV import, go-live checklist. |
+| `apps/platform/` | Operator login, console API, health. |
+
+### 12.4 Build order (each phase end to end, tests green, one commit and push, one confirmation from you per phase)
+
+- **M9a provisioning:** reserved and valid addresses; `provision_farm()` in one transaction (farm, address, profile, trial, Owner with first password and the forced change, starter template, audit lines in the new farm's log and the platform log); `manage.py provision_farm`; the golden template file and the test that every farm (new and existing) equals it; roll-back test (any step failing leaves nothing behind).
+- **M9b operator sign-in and console API:** login, lock, logout, session; farms list (name, address, plan, state, created, last activity, people count: nothing from farm tables), farm actions (create, extend trial, suspend, reactivate, cancel) through the M8 services, plans editor, billing (invoices, payments, credit notes, reversal, overdue list), support requests and grants, announcements, platform audit log, health. FR-PL1 test.
+- **M9c console screens:** the screens above in React, behind the platform address only (a farm address serves none of them and the farm API refuses operators outside a support session).
+- **M9d branding:** Owner's settings screen, logo upload, palettes with the contrast test, name and currency label on every amount and print header (invoice, receipt, statement, day summary, every report), tab title and sign-in page; no hard-coded farm name, logo or currency anywhere (a source scan test, FR-BR4); "two farms look different" test; words like "tenant" never on a farm screen (scan).
+- **M9e go-live checklist and CSV import:** the four checklist items worked out from the farm's own data with links to fix each; "a new farm reaches Balanced" test from a provisioned farm using only the checklist steps; import check and import for customers, vendors and items.
+- **M9f addresses, announcements, final gate:** `TRUSTED_PROXY_COUNT`; own-domain entry for plans that include it; announcements on farm screens; full backend run in the background, front-end gates, `docs/M9_REPORT.md`, push.
+- **M9g (only if you approve the package):** two-step sign-in for Owners and operators.
+
+### 12.5 Tests first
+
+1. **Template equals seeded data (acceptance):** a golden description of the starter (chart of accounts with codes, Farm Cash, expense heads, units, egg categories, Feed Bags, Walk-in customer); the test runs against a newly provisioned farm and against every existing farm and fails on any difference. Adding starter data later therefore needs the golden file and a data migration (FR-L1).
+2. **A new farm reaches Balanced (acceptance):** provision a farm, then use only the steps of the go-live checklist (bank, opening balances, partners, customers, vendors): the checklist turns green and the trial balance says Balanced.
+3. **Two farms look different (acceptance):** two farms with different name, logo, palette and currency label; every print header, the sign-in page, the tab title and the amounts show their own and nothing of the other.
+4. **Provisioning is all or nothing:** failure at each step (address taken, bad password, template error) leaves no farm, domain, user or audit row.
+5. **Console never shows farm data (FR-PL1):** every console answer is scanned for farm record fields and names; operator cannot reach farm routes except inside a support session; farm users cannot reach console routes.
+6. **Operator sign-in lock and platform audit:** the lock rule, forced password change, every console action in the platform log.
+7. **Isolation:** every new farm route (settings, logo, checklist, import) is in the sweep and the matrix; `check_rls` clean; the logo of one farm is never served on another farm's address.
+8. **Import:** header problems, bad rows, formula characters, size limit, duplicate names, all-or-nothing, opening balance creates a pending document only, every row audited.
+9. **Proxy handling:** forged `X-Forwarded-For` at 0 and N.
+10. **Front end:** console screens, settings screen, checklist, import, forced password change.
+
+### 12.6 Not in M9
+
+Backups, restore, per-farm export, throttling, monitoring, attack checklist, terms and privacy pages, load test, deployment guide (M10); payment gateway; e-mail of any kind; automatic scheduling of the daily state update (M10); permanent deletion of a farm's data (only on the Owner's written request, by hand, outside the product).

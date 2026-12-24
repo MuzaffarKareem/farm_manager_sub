@@ -120,6 +120,8 @@ EXPECTED.update(
         "api/users/<int:pk>/reset-password/": ("users.manage", None),
         "api/users/<int:pk>/partner/": ("users.manage", None),
         "api/users/<int:pk>/<str:action>/": ("users.manage", None),
+        "api/invitations/": ("users.view", "users.manage"),
+        "api/invitations/<int:pk>/revoke/": ("users.manage", None),
         "api/roles/": ("users.view", "users.manage"),
         "api/roles/codes/": ("users.view", None),
         "api/roles/<int:pk>/": ("users.manage", None),

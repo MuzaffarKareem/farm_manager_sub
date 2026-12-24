@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import datetime
+import hashlib
 import re
+import secrets
 from typing import Any
 
 from django.contrib.auth.password_validation import validate_password
@@ -16,10 +19,10 @@ from apps.accounts.codes import ASSIGNABLE, OWNER_ONLY
 from apps.accounts.features import has_feature
 from apps.approvals.services import NotOwner, require_owner
 from apps.audit import services as audit
-from apps.farms.context import require_farm_id
-from apps.farms.models import Farm
+from apps.farms.context import activated, require_farm_id
+from apps.farms.models import Farm, FarmDomain
 
-from .models import Membership, Person, PersonFarm, Role, RolePermission
+from .models import Invitation, Membership, Person, PersonFarm, Role, RolePermission
 
 _USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,49}$")
 
@@ -32,12 +35,22 @@ class UserError(Exception):
     """A rule about people or roles was broken; the message is shown to the user."""
 
 
+INVITATION_DAYS = 7
+_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # no 0/O, 1/I/L: read aloud without mistakes
+INVALID_INVITATION = "This invitation code is not valid."  # one message for every failure
+
 __all__ = [
+    "INVALID_INVITATION",
     "NotMember",
     "NotOwner",
     "UserError",
+    "accept_invitation",
     "add_user",
+    "change_own_password",
     "change_role",
+    "create_invitation",
+    "join_with_invitation",
+    "revoke_invitation",
     "create_role",
     "link_partner",
     "require_member",
@@ -350,3 +363,155 @@ def update_role(
     after = {"name": role.name, "codes": sorted(role.codes()), "is_active": role.is_active}
     audit.record(actor, "role.update", "Role", role.pk, before, after)
     return role
+
+
+# --- invitations (FR-U-7) -----------------------------------------------------------------------
+
+
+def _normalise(code: Any) -> str:
+    return re.sub(r"[^A-Z0-9]", "", str(code or "").upper())
+
+
+def _hash(code: Any) -> str:
+    return hashlib.sha256(_normalise(code).encode()).hexdigest()
+
+
+def _new_code() -> str:
+    raw = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(16))
+    return "-".join(raw[i : i + 4] for i in range(0, 16, 4))
+
+
+def create_invitation(
+    *, actor: Any, role: Any, custom_role_id: Any = None
+) -> tuple[Invitation, str]:
+    """The Owner gets a code to read out. It is shown once; only its hash is kept."""
+    require_owner(actor)
+    kind, custom = _role_for(role, custom_role_id)
+    code = _new_code()
+    invitation = Invitation.objects.create(
+        role=kind,
+        custom_role=custom,
+        code_hash=_hash(code),
+        created_by=actor,
+        expires_at=timezone.now() + datetime.timedelta(days=INVITATION_DAYS),
+    )
+    audit.record(
+        actor,
+        "invitation.create",
+        "Invitation",
+        invitation.pk,
+        None,
+        {"role": kind, "custom_role": custom.name if custom else None},
+    )
+    return invitation, code
+
+
+def revoke_invitation(*, actor: Any, invitation_id: Any) -> Invitation:
+    require_owner(actor)
+    try:
+        invitation = Invitation.objects.get(pk=invitation_id)
+    except (Invitation.DoesNotExist, ValueError, TypeError) as exc:
+        raise UserError("That invitation was not found") from exc
+    if invitation.used_at is not None or invitation.revoked_at is not None:
+        raise UserError("That invitation is already used or revoked")
+    invitation.revoked_at = timezone.now()
+    invitation.save(update_fields=["revoked_at"])
+    audit.record(actor, "invitation.revoke", "Invitation", invitation.pk)
+    return invitation
+
+
+def _open_invitation(code: Any) -> Invitation:
+    """The invitation for this code in the CURRENT farm, locked. Wrong, used, revoked and
+    expired codes all give the same answer."""
+    normalised = _normalise(code)
+    invitation = (
+        Invitation.objects.select_for_update().filter(code_hash=_hash(normalised)).first()
+        if normalised
+        else None
+    )
+    if (
+        invitation is None
+        or invitation.used_at is not None
+        or invitation.revoked_at is not None
+        or invitation.expires_at <= timezone.now()
+        or (invitation.custom_role is not None and not invitation.custom_role.is_active)
+    ):
+        raise UserError(INVALID_INVITATION)
+    return invitation
+
+
+def _consume(invitation: Invitation, person: Person, username: str) -> Membership:
+    membership = Membership.objects.create(
+        person=person,
+        role=invitation.role,
+        custom_role=invitation.custom_role,
+        farm_username=username,
+    )
+    invitation.used_by, invitation.used_at = person, timezone.now()
+    invitation.save(update_fields=["used_by", "used_at"])
+    audit.record(
+        person,
+        "invitation.use",
+        "Invitation",
+        invitation.pk,
+        None,
+        {"farm_username": username, "role": invitation.role},
+    )
+    return membership
+
+
+def _free_username(raw: Any) -> str:
+    username = str(raw or "").strip().lower()
+    if not _USERNAME.match(username):
+        raise UserError(
+            "Username: 3 to 50 letters, numbers, dots, dashes or underscores, starting with a "
+            "letter or number"
+        )
+    if Membership.objects.filter(farm_username=username).exists():
+        raise UserError("That username is already used in this farm")
+    return username
+
+
+def join_with_invitation(
+    *, code: Any, farm_username: Any, password: Any, display_name: Any = ""
+) -> Membership:
+    """A NEW person joins the current farm with a code (the farm's own join page)."""
+    with transaction.atomic():
+        invitation = _open_invitation(code)
+        username = _free_username(farm_username)
+        name = str(display_name or "").strip()[:150]
+        secret = _check_password(password, username, name)
+        person = Person.objects.create_person(password=secret, display_name=name)
+        return _consume(invitation, person, username)
+
+
+def accept_invitation(*, person: Any, address: Any, code: Any, farm_username: Any) -> Membership:
+    """A person who already has a login in another farm joins a second farm: the farm is found
+    from its address, and the code is checked under THAT farm's own context. Nobody can attach a
+    person by typing a name; only a code the Owner handed over works."""
+    host = str(address or "").strip().lower().split("://")[-1].split("/")[0].split(":")[0]
+    domain = FarmDomain.objects.select_related("farm").filter(host=host).first() if host else None
+    if domain is None or domain.farm_id == require_farm_id():
+        raise UserError(INVALID_INVITATION)
+    with transaction.atomic(), activated(domain.farm_id):
+        invitation = _open_invitation(code)
+        if Membership.objects.filter(person=person).exists():
+            raise UserError("You already have a login in that farm")
+        username = _free_username(farm_username)
+        return _consume(invitation, person, username)
+
+
+def change_own_password(*, person: Any, current: Any, new: Any) -> None:
+    """Self-service password change. The password is the person's for every farm, so their
+    other sessions end by themselves (Django ties a session to the password hash)."""
+    if not isinstance(current, str) or not person.check_password(current):
+        raise UserError("Your current password is wrong")
+    membership = Membership.objects.filter(person=person, is_active=True).first()
+    secret = _check_password(
+        new, membership.farm_username if membership else "", person.display_name
+    )
+    if secret == current:
+        raise UserError("Choose a different password")
+    person.set_password(secret)
+    person.save(update_fields=["password"])
+    audit.record(person, "user.change_password", "Membership", membership.pk if membership else "")

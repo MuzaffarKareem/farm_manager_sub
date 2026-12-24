@@ -88,6 +88,24 @@ export async function signIn(username: string, password: string, keep: boolean):
   return "Wrong username or password.";
 }
 
+/** A new person joins THIS farm with an invitation code. Returns the server's message on failure. */
+export async function joinFarm(f: { code: string; farm_username: string; display_name: string; password: string }): Promise<string | null> {
+  await fetch("/api/auth/csrf/");
+  const r = await fetch("/api/auth/join/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+    body: JSON.stringify(f),
+  });
+  if (r.ok) return null;
+  if (r.status >= 500) return "Server problem. Please try again.";
+  return (await r.json().catch(() => ({})))?.detail ?? "Could not join.";
+}
+
+export interface FarmLink { id: number; name: string; host: string; current: boolean }
+
+/** The address of another farm, on the same port and scheme as this page. */
+export const farmUrl = (host: string) => `${window.location.protocol}//${host}${window.location.port ? `:${window.location.port}` : ""}/`;
+
 export async function signOut(): Promise<void> {
   await api("POST", "/api/auth/logout/");
 }

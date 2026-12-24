@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-dom";
-import { ApiError, Me, can, get, signOut } from "./api";
+import { ApiError, FarmLink, Me, can, farmUrl, get, signOut } from "./api";
 import ApprovalQueue from "./pages/ApprovalQueue";
 import Dashboard from "./pages/Dashboard";
 import CashBank from "./pages/CashBank";
@@ -30,6 +30,7 @@ import ReportPage, { ReportsIndex } from "./pages/ReportPage";
 import ReturnForm from "./pages/ReturnForm";
 import Returns from "./pages/Returns";
 import VendorPayments from "./pages/VendorPayments";
+import { ChangePassword, JoinAnotherFarm } from "./pages/Account";
 import Roles from "./pages/Roles";
 import Users from "./pages/Users";
 import Vendors from "./pages/Vendors";
@@ -75,15 +76,23 @@ function useTheme() {
 
 export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   const [theme, toggle] = useTheme();
+  const farms = useQuery({ queryKey: ["my-farms"], queryFn: () => get<FarmLink[]>("/api/auth/farms/") });
   useEffect(() => { document.title = me.farm; }, [me.farm]);
   return (
     <div className="shell">
       <nav aria-label="Main menu">
         <h2 className="farm">{me.farm}</h2>
+        {(farms.data?.length ?? 0) > 1 && (
+          <p aria-label="Your farms">
+            {farms.data!.filter((f) => !f.current).map((f) => <a key={f.id} href={farmUrl(f.host)}>Switch to {f.name}</a>)}
+          </p>
+        )}
         {MENU.filter((m) => can(me, m.code)).map((m) => (
           <NavLink key={m.to} to={m.to} end={m.to === "/invoices" || m.to === "/partners" || m.to === "/bills"}>{m.label}</NavLink>
         ))}
         <span style={{ flex: 1 }} />
+        <NavLink to="/password">Change my password</NavLink>
+        <NavLink to="/join-farm">Join another farm</NavLink>
         <button className="secondary" onClick={toggle}>{theme === "light" ? "Dark mode" : "Light mode"}</button>
         <button className="secondary" onClick={async () => { await signOut(); onSignedOut(); }}>
           Sign out ({me.farm_username})
@@ -125,6 +134,8 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           <Route path="/reports/:key" element={<ReportPage me={me} />} />
           <Route path="/users" element={<Users me={me} />} />
           <Route path="/roles" element={<Roles me={me} />} />
+          <Route path="/password" element={<ChangePassword />} />
+          <Route path="/join-farm" element={<JoinAnotherFarm />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

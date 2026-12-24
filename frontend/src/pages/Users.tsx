@@ -7,6 +7,7 @@ export interface Person {
   role_name: string; custom_role_id: number | null; is_active: boolean;
   partner_id: number | null; partner: string | null; is_you: boolean;
 }
+export interface InvitationRow { id: number; role_name: string; state: string; expires_at: string; used_by: string | null }
 export interface RoleRow { id: number; name: string; is_active: boolean; codes: string[]; people: number }
 
 const fail = (e: unknown) => (e instanceof ApiError ? e.message : "Could not save.");
@@ -22,6 +23,9 @@ export default function Users({ me }: { me: Me }) {
     queryKey: ["picker-partners"], enabled: manage,
     queryFn: () => get<{ id: number; name: string }[]>("/api/pickers/partners/"),
   });
+  const invitations = useQuery({ queryKey: ["invitations"], queryFn: () => get<InvitationRow[]>("/api/invitations/") });
+  const [inviteRole, setInviteRole] = useState("admin");
+  const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [username, setUsername] = useState("");
@@ -44,6 +48,12 @@ export default function Users({ me }: { me: Me }) {
       await api("POST", "/api/users/", { farm_username: username, display_name: display, password, ...roleBody(role) });
       setUsername(""); setDisplay(""); setPassword("");
     }, "Person added. Hand over the first password in person.");
+  }
+  async function invite() {
+    try {
+      const r = await api<{ code: string }>("POST", "/api/invitations/", roleBody(inviteRole));
+      setCode(r.code); setError(null); qc.invalidateQueries({ queryKey: ["invitations"] });
+    } catch (e) { setError(fail(e)); }
   }
   function resetPassword(p: Person) {
     const next = window.prompt(`New password for ${p.farm_username} (at least 10 characters)`);
@@ -113,6 +123,31 @@ export default function Users({ me }: { me: Me }) {
             </label>
             <button disabled={!username.trim() || !password} onClick={add}>Add person</button>
           </div>
+
+          <h2>Invite a person</h2>
+          <p>Create a one-time code, valid for 7 days, and read it out. The person opens the sign-in page and chooses "I have an invitation code".</p>
+          <div className="card row">
+            <label>Role
+              <select aria-label="Invitation role" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
+                <option value="admin">Admin</option>
+                {activeRoles.map((r) => <option key={r.id} value={`c:${r.id}`}>{r.name}</option>)}
+              </select>
+            </label>
+            <button onClick={invite}>Create invitation code</button>
+          </div>
+          {code && <p role="status">Invitation code: <strong>{code}</strong>. It is shown only now.</p>}
+          <table>
+            <thead><tr><th>Role</th><th>Status</th><th>Valid until</th><th /></tr></thead>
+            <tbody>
+              {invitations.data?.map((i) => (
+                <tr key={i.id}>
+                  <td>{i.role_name}</td><td>{i.state}{i.used_by ? ` (${i.used_by})` : ""}</td>
+                  <td>{i.expires_at.slice(0, 10)}</td>
+                  <td>{i.state === "waiting" && <button className="secondary" onClick={() => run(() => api("POST", `/api/invitations/${i.id}/revoke/`).then(() => qc.invalidateQueries({ queryKey: ["invitations"] })))}>Revoke</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
           <h2>Transfer ownership</h2>
           <div className="card row">

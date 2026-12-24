@@ -155,3 +155,34 @@ class Membership(FarmOwned):
             PersonFarm.objects.get_or_create(person_id=self.person_id, farm_id=self.farm_id)
         else:
             PersonFarm.objects.filter(person_id=self.person_id, farm_id=self.farm_id).delete()
+
+
+class Invitation(FarmOwned):
+    """A one-use code the Owner reads out to a new person (FR-U-7, D12: no e-mail in v1).
+
+    Only a hash of the code is stored. The code never appears again after it was created."""
+
+    role = models.CharField(max_length=10, choices=Membership.Role.choices)
+    custom_role = models.ForeignKey(
+        Role, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    code_hash = models.CharField(max_length=64)
+    created_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used_by = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["farm", "code_hash"], name="invitation_farm_code_uniq"),
+            # An invitation never makes an Owner; a custom role is set exactly for "custom".
+            models.CheckConstraint(
+                condition=(models.Q(role="admin", custom_role__isnull=True))
+                | (models.Q(role="custom", custom_role__isnull=False)),
+                name="invitation_role_valid",
+            ),
+        ]

@@ -29,7 +29,7 @@ function mock(sent: { url: string; method: string; body?: string }[] = []) {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     sent.push({ url, method: init?.method ?? "GET", body: init?.body as string | undefined });
     const path = url.split("?")[0];
-    const data = path === "/api/users/" ? PEOPLE : path === "/api/roles/" ? ROLES
+    const data = path === "/api/invitations/" ? [] : path === "/api/users/" ? PEOPLE : path === "/api/roles/" ? ROLES
       : path === "/api/roles/codes/" ? CATALOG : path === "/api/pickers/partners/" ? [{ id: 9, name: "Ali" }] : {};
     return new Response(JSON.stringify(data), { status: 200 });
   }));

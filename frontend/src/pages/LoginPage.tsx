@@ -1,5 +1,5 @@
 import { FormEvent, KeyboardEvent, useEffect, useState } from "react";
-import { getFarm, signIn } from "../api";
+import { getFarm, joinFarm, signIn } from "../api";
 
 export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   const [farmName, setFarmName] = useState("");
@@ -8,6 +8,10 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   const [keep, setKeep] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [joining, setJoining] = useState(false);
+  const [code, setCode] = useState("");
+  const [display, setDisplay] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     getFarm().then((f) => {
@@ -27,11 +31,35 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
     }
   }
 
+  async function join(e: FormEvent) {
+    e.preventDefault();
+    try {
+      const problem = await joinFarm({ code, farm_username: username, display_name: display, password });
+      if (problem) { setError(problem); return; }
+      setError(null); setJoining(false); setCode(""); setPassword("");
+      setNotice("You have joined. Sign in with your new username and password.");
+    } catch {
+      setError("No internet connection.");
+    }
+  }
+
   const onKey = (e: KeyboardEvent) => setCapsLock(e.getModifierState("CapsLock"));
 
   return (
     <main>
       <h1>{farmName}</h1>
+      {joining ? (
+        <form onSubmit={join} aria-label="Join with an invitation">
+          <p>Enter the invitation code the Owner gave you and choose your own username and password (at least 10 characters).</p>
+          <label>Invitation code<input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" /></label>
+          <label>Your name<input value={display} onChange={(e) => setDisplay(e.target.value)} autoComplete="name" /></label>
+          <label>Username<input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" /></label>
+          <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></label>
+          {error && <p role="alert">{error}</p>}
+          <button type="submit">Join</button>{" "}
+          <button type="button" className="secondary" onClick={() => { setJoining(false); setError(null); }}>Back to sign in</button>
+        </form>
+      ) : (
       <form onSubmit={submit}>
         <label>Username<input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" /></label>
         <label>Password<input type="password" value={password} onKeyUp={onKey}
@@ -39,8 +67,11 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
         {capsLock && <p role="status">Caps Lock is on.</p>}
         <label><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep me signed in</label>
         {error && <p role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
         <button type="submit">Sign in</button>
+        <p><button type="button" className="secondary" onClick={() => { setJoining(true); setError(null); setNotice(null); }}>I have an invitation code</button></p>
       </form>
+      )}
     </main>
   );
 }

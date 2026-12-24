@@ -37,7 +37,10 @@ class PurchaseError(ValueError):
 
 def purchases_enabled(farm_id: int | None = None) -> bool:
     """The one place the purchases module can be switched off by plan (FR-V10, M8)."""
-    return True
+    from apps.accounts.features import has_feature
+    from apps.farms.context import require_farm_id
+
+    return has_feature(farm_id if farm_id is not None else require_farm_id(), "purchases")
 
 
 def _name(value: Any, what: str = "Name") -> str:

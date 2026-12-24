@@ -135,3 +135,22 @@ def restricted_login(transactional_db: None, superuser_conn: psycopg.Connection)
         settings_dict["USER"], settings_dict["PASSWORD"] = owner_user, owner_password
         superuser_conn.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role)))
         superuser_conn.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
+
+
+@pytest.fixture(autouse=True)
+def generous_plans(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The suites of M1 to M7 build farms with many people, custom roles and purchases on the
+    default Trial. Give THAT plan room, so they keep testing what they test. The subscription
+    tests (tests/subscriptions) override this fixture and use the SRS numbers as they are."""
+    from apps.subscriptions import services as subscriptions
+
+    real = subscriptions.ensure_default_plans
+
+    def generous() -> None:
+        real()
+        from apps.subscriptions.models import Plan, PlanFeature
+
+        Plan.objects.filter(code="trial").update(max_people=60)
+        PlanFeature.objects.filter(plan__code="trial", key="custom_roles").update(value="on")
+
+    monkeypatch.setattr(subscriptions, "ensure_default_plans", generous)

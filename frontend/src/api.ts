@@ -59,6 +59,11 @@ export function can(me: Me, code: string | string[]): boolean {
   return me.role === "owner" || (me.role === "admin" && wanted.some((c) => c !== "users.manage"));
 }
 
+/** False only when the plan says so; unknown (an old answer) counts as included. */
+export function hasFeature(me: Me, key: string): boolean {
+  return me.features?.[key] !== false;
+}
+
 export async function getFarm(): Promise<{ name: string; currency_label: string }> {
   const r = await fetch("/api/auth/farm/");
   if (!r.ok) throw new Error("farm");
@@ -71,6 +76,10 @@ export interface Me {
   role_name?: string;
   /** Permission codes of the signed-in person. The menu follows them; the server is the guard. */
   permissions?: string[];
+  /** The line every screen shows about the subscription (null state: none; banner null: nothing). */
+  subscription?: { state: string | null; banner: string | null };
+  /** What the farm's plan includes (purchases, custom_roles, ...). The server refuses the rest. */
+  features?: Record<string, boolean>;
   /** Set only inside a support session (the operator looking in); shown as a banner. */
   support?: { operator: string; ends_at: string };
   farm: string;
@@ -87,6 +96,10 @@ export async function signIn(username: string, password: string, keep: boolean):
   });
   if (r.ok) return null;
   if (r.status >= 500) return "Server problem. Please try again.";
+  if (r.status === 403) {  // right password, but the farm's subscription locks this role out
+    const body = await r.json().catch(() => null);
+    if (body?.detail) return String(body.detail);
+  }
   return "Wrong username or password.";
 }
 

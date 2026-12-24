@@ -49,7 +49,7 @@ def support_status(request: Request) -> Response:
 
 
 @api_view(["POST"])
-@permission_classes([HasPermission("users.manage")])
+@permission_classes([HasPermission("users.manage", when_read_only=True)])
 @handled(UserError, NotOwner)
 def support_allow(request: Request) -> Response:
     support.allow(actor=request.user, hours=body(request).get("hours"))
@@ -57,7 +57,7 @@ def support_allow(request: Request) -> Response:
 
 
 @api_view(["POST"])
-@permission_classes([HasPermission("users.manage")])
+@permission_classes([HasPermission("users.manage", when_read_only=True)])
 @handled(UserError, NotOwner)
 def support_end(request: Request) -> Response:
     support.end(actor=request.user)

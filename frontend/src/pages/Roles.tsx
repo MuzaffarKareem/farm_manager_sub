@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError, Me, api, can, get } from "../api";
+import { ApiError, Me, api, can, get, hasFeature } from "../api";
 import { RoleRow } from "./Users";
 
 interface Catalog {
@@ -41,6 +41,9 @@ export default function Roles({ me }: { me: Me }) {
   return (
     <section>
       <h1>Roles</h1>
+      {!hasFeature(me, "custom_roles") && (
+        <p role="note">Custom roles are not part of your plan. Roles you already made keep working.</p>
+      )}
       <p>Owner and Admin are built in. A custom role holds only the permissions ticked here, and never an Owner-only one.</p>
       <table>
         <thead><tr><th>Role</th><th>People</th><th>Permissions</th>{manage && <th />}</tr></thead>
@@ -59,7 +62,7 @@ export default function Roles({ me }: { me: Me }) {
         </tbody>
       </table>
       {error && <p role="alert" className="error">{error}</p>}
-      {manage && editing === null && <button onClick={() => open(null)}>New role</button>}
+      {manage && editing === null && hasFeature(me, "custom_roles") && <button onClick={() => open(null)}>New role</button>}
       {manage && editing !== null && catalog.data && (
         <div className="card">
           <h2>{editing === "new" ? "New role" : "Edit role"}</h2>

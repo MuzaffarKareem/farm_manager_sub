@@ -47,7 +47,7 @@ def grant_is_valid(grant_id: Any, farm_id: int) -> SupportAccessGrant | None:
 
 
 def allow(*, actor: Any, hours: Any = None) -> SupportAccessGrant:
-    require_owner(actor)
+    require_owner(actor, when_read_only=True)  # a suspended farm may still ask for help
     try:
         span = int(hours) if hours not in (None, "") else DEFAULT_HOURS
     except (TypeError, ValueError) as exc:
@@ -69,7 +69,7 @@ def allow(*, actor: Any, hours: Any = None) -> SupportAccessGrant:
 
 
 def end(*, actor: Any) -> SupportAccessGrant:
-    require_owner(actor)
+    require_owner(actor, when_read_only=True)  # a suspended farm may still ask for help
     grant = active_grant(require_farm_id())
     if grant is None:
         raise UserError("Support access is not on")

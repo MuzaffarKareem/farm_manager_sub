@@ -14,6 +14,9 @@ APPEND_ONLY_TABLES: list[str] = [
     "ledger_journalline",
     "cash_cashcount",
     "cash_cashcountline",
+    "subscriptions_platformauditevent",
+    "subscriptions_subscriptioninvoice",
+    "subscriptions_subscriptionpayment",
 ]
 
 # Platform tables that reference a farm but belong to the platform, not to a farm (FR-T2).
@@ -22,6 +25,11 @@ PLATFORM_TABLES_WITH_FARM_ID: list[str] = [
     "farms_farmdomain",
     "accounts_personfarm",
     "accounts_supportaccessgrant",
+    "subscriptions_subscription",
+    "subscriptions_farmusage",
+    "subscriptions_platformauditevent",
+    "subscriptions_subscriptioninvoice",
+    "subscriptions_subscriptionpayment",
 ]
 
 _FARM_EXPR = "(SELECT NULLIF(current_setting('app.farm_id', true), '')::bigint)"

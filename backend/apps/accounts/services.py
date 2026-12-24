@@ -17,10 +17,12 @@ from django.utils import timezone
 
 from apps.accounts.codes import ASSIGNABLE, OWNER_ONLY
 from apps.accounts.features import has_feature
+from apps.accounts.seats import require_seat
 from apps.approvals.services import NotOwner, require_owner
 from apps.audit import services as audit
 from apps.farms.context import activated, require_farm_id
 from apps.farms.models import Farm, FarmDomain
+from apps.subscriptions.guards import read_only_reason, require_writable
 
 from .models import Invitation, Membership, Person, PersonFarm, Role, RolePermission
 
@@ -63,6 +65,7 @@ __all__ = [
 
 def require_member(actor: Any) -> None:
     """Any active member of the current farm."""
+    require_writable()  # first line of every write (SRS 18.4)
     if actor is None or not getattr(actor, "pk", None):
         raise NotMember("Sign in as a member of this farm")
     if not Membership.objects.filter(person=actor, is_active=True).exists():
@@ -115,6 +118,7 @@ def _role_for(role: Any, custom_role_id: Any) -> tuple[str, Role | None]:
     if role == Membership.Role.ADMIN:
         return Membership.Role.ADMIN, None
     if role == Membership.Role.CUSTOM:
+        _gate()
         try:
             custom = Role.objects.get(pk=custom_role_id, is_active=True)
         except (Role.DoesNotExist, ValueError, TypeError) as exc:
@@ -137,6 +141,7 @@ def add_user(
 ) -> Membership:
     """The Owner adds a new person and hands over a first password (FR-U-5, D12)."""
     require_owner(actor)
+    require_seat()
     username = str(farm_username or "").strip().lower()
     if not _USERNAME.match(username):
         raise UserError(
@@ -183,6 +188,8 @@ def set_active(*, actor: Any, membership_id: Any, active: bool) -> Membership:
     membership = _membership(membership_id)
     if membership.role == Membership.Role.OWNER and not active:
         raise UserError("The Owner cannot be deactivated; transfer ownership first")
+    if active and not membership.is_active:
+        require_seat()  # coming back takes a seat again
     before = _snapshot(membership)
     membership.is_active = active
     membership.save()
@@ -386,6 +393,7 @@ def create_invitation(
 ) -> tuple[Invitation, str]:
     """The Owner gets a code to read out. It is shown once; only its hash is kept."""
     require_owner(actor)
+    require_seat()
     kind, custom = _role_for(role, custom_role_id)
     code = _new_code()
     invitation = Invitation.objects.create(
@@ -441,6 +449,10 @@ def _open_invitation(code: Any) -> Invitation:
 
 
 def _consume(invitation: Invitation, person: Person, username: str) -> Membership:
+    reason = read_only_reason()  # a read-only farm takes nobody new (SRS 18.2)
+    if reason is not None:
+        raise UserError(reason)
+    require_seat(exclude_invitation=invitation.pk)  # its own waiting seat becomes the member
     membership = Membership.objects.create(
         person=person,
         role=invitation.role,

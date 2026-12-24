@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from apps.accounts.codes import ALL_CODES, codes_for_role
 from apps.accounts.models import Membership
 from apps.accounts.support import SUPPORT_CODES
+from apps.subscriptions.guards import read_only_reason
 
 _CACHE_ATTR = "_farmledger_permission_codes"
 
@@ -53,8 +54,13 @@ def has_code(request: Request, code: str) -> bool:
     return code in codes_of(request)
 
 
-def HasPermission(code: str, *, write: str | None = None) -> type[BasePermission]:  # noqa: N802
-    """Build the guard class for a code (DRF wants a class, so this is a small factory)."""
+def HasPermission(  # noqa: N802
+    code: str, *, write: str | None = None, when_read_only: bool = False
+) -> type[BasePermission]:
+    """Build the guard class for a code (DRF wants a class, so this is a small factory).
+
+    A write also needs the farm's subscription to allow changes (SRS 18.2); ``when_read_only``
+    is for the few writes that must work in every state (the Owner's cancel and keep)."""
     if code not in ALL_CODES or (write is not None and write not in ALL_CODES):
         raise ValueError(f"Unknown permission code: {code!r} / {write!r}")
 
@@ -62,9 +68,19 @@ def HasPermission(code: str, *, write: str | None = None) -> type[BasePermission
         view_code = code
         write_code = write if write is not None else code
 
+        guards_writes = not when_read_only
+
         def has_permission(self, request: Request, view: APIView) -> bool:
-            needed = self.view_code if request.method in SAFE_METHODS else self.write_code
-            return has_code(request, needed)
+            safe = request.method in SAFE_METHODS
+            if not has_code(request, self.view_code if safe else self.write_code):
+                return False
+            if not safe and not when_read_only:
+                farm = getattr(request._request, "farm", None)
+                reason = read_only_reason(farm.pk) if farm is not None else None
+                if reason is not None:
+                    self.message = reason
+                    return False
+            return True
 
     _HasPermission.__name__ = f"HasPermission[{code}{'/' + write if write else ''}]"
     return _HasPermission

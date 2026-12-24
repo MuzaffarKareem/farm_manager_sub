@@ -35,8 +35,9 @@ def _m(value: Decimal) -> str:
     return f"{value:.2f}"
 
 
-def _need_enabled() -> None:
-    if not services.purchases_enabled():
+def _need_enabled(request: Request) -> None:
+    """New and changed purchasing needs the plan; old records stay readable (FR-B3)."""
+    if request.method not in ("GET", "HEAD", "OPTIONS") and not services.purchases_enabled():
         raise PurchaseError("Purchases are not part of this farm's plan")
 
 
@@ -62,7 +63,7 @@ def ser_vendor(v: Vendor, balance: Decimal | None = None) -> dict[str, Any]:
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def vendors(request: Request) -> Response:
-    _need_enabled()
+    _need_enabled(request)
     if request.method == "GET":
         rows = list(Vendor.objects.order_by("name"))
         if request.query_params.get("active") == "1":
@@ -90,7 +91,7 @@ def vendors(request: Request) -> Response:
 @permission_classes([HasPermission("masters.view", write="masters.change")])
 @handled(*ERRORS, conflict=STATE)
 def vendor_detail(request: Request, pk: int) -> Response:
-    _need_enabled()
+    _need_enabled(request)
     vendor = get_object_or_404(Vendor.objects, pk=pk)
     if request.method == "PATCH":
         d = body(request)
@@ -131,7 +132,7 @@ def ser_item(i: PurchaseItem) -> dict[str, Any]:
 @idempotent
 @handled(*ERRORS)
 def items(request: Request) -> Response:
-    _need_enabled()
+    _need_enabled(request)
     if request.method == "GET":
         return Response(
             [ser_item(i) for i in PurchaseItem.objects.select_related("head").order_by("name")]
@@ -154,7 +155,7 @@ def items(request: Request) -> Response:
 @permission_classes([HasPermission("masters.view", write="masters.change")])
 @handled(*ERRORS)
 def item_detail(request: Request, pk: int) -> Response:
-    _need_enabled()
+    _need_enabled(request)
     item = get_object_or_404(PurchaseItem.objects.select_related("head"), pk=pk)
     if request.method == "PATCH":
         d = body(request)
@@ -226,7 +227,7 @@ def ser_vob(d: VendorOpeningBalance) -> dict[str, Any]:
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def opening_balances(request: Request) -> Response:
-    _need_enabled()
+    _need_enabled(request)
     if request.method == "GET":
         qs = _window(request, VendorOpeningBalance.objects.select_related("vendor"))
         return Response([ser_vob(r) for r in qs.order_by("-doc_date", "-id")])
@@ -245,7 +246,7 @@ def opening_balances(request: Request) -> Response:
 @permission_classes([HasPermission("purchases.view", write="purchases.create")])
 @handled(*ERRORS, conflict=STATE)
 def opening_balance_detail(request: Request, pk: int) -> Response:
-    _need_enabled()
+    _need_enabled(request)
     qs = VendorOpeningBalance.objects.select_related("vendor")
     doc = get_object_or_404(qs, pk=pk)
     if request.method == "PATCH":
@@ -314,7 +315,7 @@ def _bill_detail(pk: int) -> dict[str, Any]:
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def bills(request: Request) -> Response:
-    _need_enabled()
+    _need_enabled(request)
     if request.method == "GET":
         qs = _window(request, PurchaseBill.objects.select_related("vendor"))
         rows = list(qs.order_by("-doc_date", "-id"))
@@ -355,7 +356,7 @@ def bills(request: Request) -> Response:
 @permission_classes([HasPermission("purchases.view", write="purchases.create")])
 @handled(*ERRORS, conflict=STATE)
 def bill_detail(request: Request, pk: int) -> Response:
-    _need_enabled()
+    _need_enabled(request)
     bill = get_object_or_404(PurchaseBill.objects.select_related("vendor"), pk=pk)
     if request.method == "PATCH":
         d = body(request)
@@ -391,7 +392,7 @@ def ser_vpay(p: VendorPayment) -> dict[str, Any]:
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def payments(request: Request) -> Response:
-    _need_enabled()
+    _need_enabled(request)
     qs0 = VendorPayment.objects.select_related("vendor", "financial_account")
     if request.method == "GET":
         qs = _window(request, qs0)
@@ -423,7 +424,7 @@ def payments(request: Request) -> Response:
 @permission_classes([HasPermission("purchases.view", write="purchases.create")])
 @handled(*ERRORS, conflict=STATE)
 def payment_detail(request: Request, pk: int) -> Response:
-    _need_enabled()
+    _need_enabled(request)
     qs = VendorPayment.objects.select_related("vendor", "financial_account")
     doc = get_object_or_404(qs, pk=pk)
     if request.method == "PATCH":
@@ -466,7 +467,7 @@ def ser_vcn(n: VendorCreditNote, *, detail: bool = False) -> dict[str, Any]:
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def credit_notes(request: Request) -> Response:
-    _need_enabled()
+    _need_enabled(request)
     if request.method == "GET":
         qs = _window(request, VendorCreditNote.objects.select_related("vendor"))
         rows = list(qs.order_by("-doc_date", "-id"))
@@ -502,7 +503,7 @@ def credit_notes(request: Request) -> Response:
 @permission_classes([HasPermission("purchases.view", write="purchases.create")])
 @handled(*ERRORS, conflict=STATE)
 def credit_note_detail(request: Request, pk: int) -> Response:
-    _need_enabled()
+    _need_enabled(request)
     qs = VendorCreditNote.objects.select_related("vendor")
     note = get_object_or_404(qs, pk=pk)
     if request.method == "PATCH":
@@ -523,7 +524,7 @@ def credit_note_detail(request: Request, pk: int) -> Response:
 @handled(*ERRORS)
 def statement(request: Request, pk: int) -> Response:
     """Vendor statement for a period (FR-V9), credit positive: what the farm owes."""
-    _need_enabled()
+    _need_enabled(request)
     vendor = get_object_or_404(Vendor.objects, pk=pk)
     q = request.query_params
     start = parse_date(q["from"], PurchaseError, "From") if q.get("from") else None

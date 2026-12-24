@@ -11,6 +11,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from apps.accounts.services import NotMember
+from apps.subscriptions.guards import NotWritable
 
 
 def body(request: Any) -> dict[str, Any]:
@@ -34,7 +35,7 @@ def handled(
                 # failed create-and-approve never leaves the just-created document behind.
                 with transaction.atomic():
                     return view(*args, **kwargs)
-            except NotMember as exc:
+            except (NotMember, NotWritable) as exc:
                 return Response({"detail": str(exc)}, status=status.HTTP_403_FORBIDDEN)
             except conflict as exc:
                 return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)

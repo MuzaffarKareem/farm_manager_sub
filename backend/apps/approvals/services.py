@@ -11,6 +11,7 @@ from apps.accounts.models import Membership
 from apps.audit import services as audit
 from apps.core.numbering import next_document_number
 from apps.ledger import services as ledger
+from apps.subscriptions.guards import require_writable
 
 from .locking import LockTargets, lock_rows
 from .models import FinancialDocument, Status
@@ -32,8 +33,10 @@ class InvalidState(ApprovalError):
     """The document is not in a state that allows this."""
 
 
-def require_owner(actor: Any) -> None:
+def require_owner(actor: Any, *, when_read_only: bool = False) -> None:
     """Checked in the service, whatever the screen allowed (FR-A3)."""
+    if not when_read_only:
+        require_writable()  # first line of every write (SRS 18.4)
     if actor is None or not getattr(actor, "pk", None):
         raise NotOwner("Only the Owner can do this")
     if not Membership.objects.filter(
@@ -66,6 +69,7 @@ def _lock[D: FinancialDocument](doc: D, extra: LockTargets | None = None) -> D:
 
 def require_member(actor: Any) -> None:
     """Whoever creates or edits must be an active member of this farm (M7 refines by role)."""
+    require_writable()  # first line of every write (SRS 18.4)
     if actor is None or not getattr(actor, "pk", None):
         raise ApprovalError("Sign in as a member of this farm")
     if not Membership.objects.filter(person=actor, is_active=True).exists():

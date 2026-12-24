@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-dom";
-import { ApiError, FarmLink, Me, can, farmUrl, get, signOut } from "./api";
+import { ApiError, FarmLink, Me, can, farmUrl, get, signOut, hasFeature } from "./api";
 import ApprovalQueue from "./pages/ApprovalQueue";
 import Dashboard from "./pages/Dashboard";
 import CashBank from "./pages/CashBank";
@@ -33,6 +33,7 @@ import VendorPayments from "./pages/VendorPayments";
 import { ChangePassword, JoinAnotherFarm } from "./pages/Account";
 import AuditLog from "./pages/AuditLog";
 import Roles from "./pages/Roles";
+import SubscriptionPage from "./pages/Subscription";
 import SupportAccess from "./pages/SupportAccess";
 import Users from "./pages/Users";
 import Vendors from "./pages/Vendors";
@@ -42,7 +43,7 @@ const VIEW_CODES = [
   "sales.view", "payments.view", "returns.view", "purchases.view", "cash.view", "expenses.view",
   "partners.view", "masters.view", "reports.view", "ledger.view", "audit.view",
 ];
-export interface MenuItem { to: string; label: string; code: string | string[] }
+export interface MenuItem { to: string; label: string; code: string | string[]; feature?: string }
 export const MENU: MenuItem[] = [
   { to: "/dashboard", label: "Dashboard", code: "reports.view" },
   { to: "/approvals", label: "Approvals", code: VIEW_CODES },
@@ -51,7 +52,7 @@ export const MENU: MenuItem[] = [
   { to: "/payments", label: "Payments", code: "payments.view" },
   { to: "/customers", label: "Customers", code: "masters.view" },
   { to: "/returns", label: "Returns", code: "returns.view" },
-  { to: "/bills/new", label: "New bill", code: "purchases.create" },
+  { to: "/bills/new", label: "New bill", code: "purchases.create", feature: "purchases" },
   { to: "/bills", label: "Purchase bills", code: "purchases.view" },
   { to: "/vendor-payments", label: "Vendor payments", code: "purchases.view" },
   { to: "/credit-notes", label: "Vendor credit notes", code: "purchases.view" },
@@ -65,6 +66,7 @@ export const MENU: MenuItem[] = [
   { to: "/reports", label: "Reports", code: "reports.view" },
   { to: "/audit", label: "Audit log", code: "audit.view" },
   { to: "/users", label: "People", code: "users.view" },
+  { to: "/subscription", label: "Subscription", code: "subscription.manage" },
   { to: "/support", label: "Support access", code: "users.manage" },
   { to: "/roles", label: "Roles", code: "users.view" },
 ];
@@ -80,13 +82,19 @@ function useTheme() {
 
 export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   const [theme, toggle] = useTheme();
+  const readOnly = me.subscription?.state === "suspended" || me.subscription?.state === "cancelled";
   const farms = useQuery({ queryKey: ["my-farms"], queryFn: () => get<FarmLink[]>("/api/auth/farms/") });
   useEffect(() => { document.title = me.farm; }, [me.farm]);
   return (
     <div className="shell">
       {me.support && (
-        <p role="status" className="flag" style={{ gridColumn: "1 / -1", margin: 0, padding: "0.5rem 1rem" }}>
+        <p role="status" className="banner warn">
           Support session: {me.support.operator} is looking at this farm, read-only, until {new Date(me.support.ends_at).toLocaleString()}.
+        </p>
+      )}
+      {me.subscription?.banner && (
+        <p role="status" className={`banner ${readOnly || me.subscription.state === "past_due" ? "warn" : ""}`}>
+          {me.subscription.banner}
         </p>
       )}
       <nav aria-label="Main menu">
@@ -96,8 +104,10 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
             {farms.data!.filter((f) => !f.current).map((f) => <a key={f.id} href={farmUrl(f.host)}>Switch to {f.name}</a>)}
           </p>
         )}
-        {MENU.filter((m) => can(me, m.code)).map((m) => (
-          <NavLink key={m.to} to={m.to} end={m.to === "/invoices" || m.to === "/partners" || m.to === "/bills"}>{m.label}</NavLink>
+        {MENU.filter((m) => can(me, m.code) && (!m.feature || hasFeature(me, m.feature))).map((m) => (
+          readOnly && m.to.endsWith("/new")
+            ? <span key={m.to} className="disabled" aria-disabled="true" title="This farm is read-only">{m.label}</span>
+            : <NavLink key={m.to} to={m.to} end={m.to === "/invoices" || m.to === "/partners" || m.to === "/bills"}>{m.label}</NavLink>
         ))}
         <span style={{ flex: 1 }} />
         <NavLink to="/password">Change my password</NavLink>
@@ -144,6 +154,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           <Route path="/users" element={<Users me={me} />} />
           <Route path="/roles" element={<Roles me={me} />} />
           <Route path="/audit" element={<AuditLog />} />
+          <Route path="/subscription" element={<SubscriptionPage />} />
           <Route path="/support" element={<SupportAccess />} />
           <Route path="/password" element={<ChangePassword />} />
           <Route path="/join-farm" element={<JoinAnotherFarm />} />

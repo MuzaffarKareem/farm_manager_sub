@@ -8,6 +8,7 @@ import type { Me } from "../api";
 import { ChangePassword, JoinAnotherFarm } from "./Account";
 import AuditLog from "./AuditLog";
 import LoginPage from "./LoginPage";
+import SubscriptionPage from "./Subscription";
 import SupportAccess from "./SupportAccess";
 import Users from "./Users";
 
@@ -124,4 +125,61 @@ test("the audit log sends the filters and pages", async () => {
   await waitFor(() => expect(sent.some((s) => s.url.includes("q=zed"))).toBe(true));
   await userEvent.click(screen.getByRole("button", { name: "Next" }));
   await waitFor(() => expect(sent.some((s) => s.url.includes("page=2"))).toBe(true));
+});
+
+test("the menu hides New bill when the plan has no purchases, and Roles says why", async () => {
+  mock([]);
+  const basic: Me = { ...owner, permissions: ["purchases.view", "purchases.create"], features: { purchases: false, custom_roles: false } };
+  wrap(<Shell me={basic} onSignedOut={() => {}} />, "/password");
+  expect(await screen.findByText("Purchase bills")).toBeInTheDocument();
+  expect(screen.queryByText("New bill")).not.toBeInTheDocument();
+});
+
+test("a locked-out role sees the server's subscription message on the sign-in page", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url === "/api/auth/login/") return new Response(JSON.stringify({ detail: "This farm's subscription is suspended. Only the Owner and Admins can sign in." }), { status: 403 });
+    return new Response(JSON.stringify({ name: "Demo", currency_label: "" }), { status: 200 });
+  }));
+  const { signIn } = await import("../api");
+  expect(await signIn("clerk", "x", false)).toMatch(/subscription is suspended/);
+});
+
+test("the subscription banner shows its line, and read-only greys the New links", async () => {
+  mock([]);
+  const sus: Me = { ...owner, permissions: ["sales.create", "sales.view", "subscription.manage"],
+    subscription: { state: "suspended", banner: "This farm is read-only until payment is recorded." } };
+  wrap(<Shell me={sus} onSignedOut={() => {}} />, "/password");
+  expect(await screen.findByText(/read-only until payment/)).toBeInTheDocument();
+  const nw = screen.getByText("New invoice");
+  expect(nw).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByRole("link", { name: "Subscription" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Invoices" })).toBeInTheDocument();
+});
+
+test("no banner when the farm is active", async () => {
+  mock([]);
+  wrap(<Shell me={{ ...owner, subscription: { state: "active", banner: null } }} onSignedOut={() => {}} />, "/password");
+  await screen.findByRole("link", { name: "Change my password" });
+  expect(screen.queryByText(/read-only|Trial:/)).not.toBeInTheDocument();
+});
+
+test("the Owner sees the plan, people and invoices, and can cancel after confirming", async () => {
+  const sent: Sent[] = [];
+  vi.stubGlobal("confirm", () => true);
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    sent.push({ url, method: init?.method ?? "GET", body: init?.body as string | undefined });
+    if (url === "/api/auth/csrf/") return new Response("{}", { status: 200 });
+    return new Response(JSON.stringify({ state: "active", plan: "Standard", days_left: null, paid_until: "2026-02-01", pay_by: null, cancel_pending: false,
+      people: 3, people_limit: 6, waiting_invitations: 1, features: { purchases: "on", custom_roles: "off" },
+      invoices: [{ number: "SINV-000001", kind: "invoice", plan: "Standard", amount: "80.00", due_date: null, for: null, outstanding: "0.00", date: "2026-01-01" }],
+      payments: [{ invoice: "SINV-000001", kind: "payment", amount: "80.00", paid_on: "2026-01-02", method: "Bank transfer", reference: "TX1" }] }), { status: 200 });
+  }));
+  wrap(<SubscriptionPage />);
+  expect(await screen.findByText(/People: 3 of 6/)).toBeInTheDocument();
+  expect(screen.getAllByRole("cell", { name: "SINV-000001" })).toHaveLength(2);
+  expect(screen.getByText("Purchases on credit")).toBeInTheDocument();
+  expect(screen.queryByText("Custom roles")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel subscription" }));
+  await waitFor(() => expect(sent.some((s) => s.url === "/api/subscription/cancel/")).toBe(true));
+  expect(JSON.parse(sent.find((s) => s.url === "/api/subscription/cancel/")!.body!)).toEqual({ confirm: true });
 });

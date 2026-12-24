@@ -12,9 +12,13 @@ from rest_framework.response import Response
 
 from apps.accounts import lockout, services
 from apps.accounts.api.permissions import codes_of
+from apps.accounts.features import features_of
 from apps.accounts.models import Membership, PersonFarm
 from apps.core.api import body, handled
 from apps.farms.models import FarmDomain
+from apps.subscriptions.guards import may_sign_in, sign_in_message
+from apps.subscriptions.services import current_state as subscription_state
+from apps.subscriptions.summary import banner, summary
 
 # One message whether the name, the password or the farm is wrong (FR-U-2).
 BAD_LOGIN = {"detail": "Wrong username or password."}
@@ -53,6 +57,10 @@ def login_view(request: Request) -> Response:
         lockout.record_failure(lockout.SIGNIN, username, address)
         return Response(BAD_LOGIN, status=status.HTTP_400_BAD_REQUEST)
     lockout.clear(lockout.SIGNIN, username)
+    membership = Membership.objects.filter(person=person, is_active=True).first()
+    state = subscription_state(http_request.farm.pk)  # type: ignore[attr-defined]
+    if membership is None or not may_sign_in(membership.role, state):
+        return Response({"detail": sign_in_message(state)}, status=status.HTTP_403_FORBIDDEN)
     login(http_request, person, backend="apps.accounts.backends.MembershipBackend")
     http_request.session["farm_id"] = http_request.farm.pk  # type: ignore[attr-defined]
     if not data.get("keep_signed_in"):
@@ -72,6 +80,7 @@ def logout_view(request: Request) -> Response:
 def me(request: Request) -> Response:
     from apps.farms.models import FarmProfile
 
+    farm_id: int = request._request.farm.pk  # type: ignore[attr-defined]
     grant = getattr(request._request, "support_grant", None)
     operator = getattr(request.user, "login_name", "")
     if grant is not None:  # the operator inside a support session: the banner shows on every screen
@@ -84,6 +93,10 @@ def me(request: Request) -> Response:
                 "farm": request._request.farm.name,  # type: ignore[attr-defined]
                 "address": "",
                 "phone": "",
+                "features": {
+                    k: v != "off"
+                    for k, v in features_of(request._request.farm.pk).items()  # type: ignore[attr-defined]
+                },
                 "support": {"operator": operator, "ends_at": grant.ends_at.isoformat()},
             }
         )
@@ -108,8 +121,17 @@ def me(request: Request) -> Response:
             "farm": request._request.farm.name,  # type: ignore[attr-defined]
             "address": profile.address if profile else "",
             "phone": profile.phone if profile else "",
+            # What the plan includes, so screens can hide what would only be refused.
+            "features": {k: v != "off" for k, v in features_of(farm_id).items()},
+            # The banner every screen shows (SRS 18.2); the Owner's page has the detail.
+            "subscription": _banner(farm_id, membership.role),
         }
     )
+
+
+def _banner(farm_id: int, role: str) -> dict[str, Any]:
+    info = summary(farm_id)
+    return {"state": info["state"] if info else None, "banner": banner(info, role)}
 
 
 @api_view(["GET"])

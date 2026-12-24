@@ -156,6 +156,9 @@ class Membership(FarmOwned):
             PersonFarm.objects.get_or_create(person_id=self.person_id, farm_id=self.farm_id)
         else:
             PersonFarm.objects.filter(person_id=self.person_id, farm_id=self.farm_id).delete()
+        from apps.accounts.seats import refresh_people  # the platform's people counter
+
+        refresh_people(self.farm_id)
 
 
 class Invitation(FarmOwned):

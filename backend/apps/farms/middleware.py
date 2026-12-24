@@ -11,6 +11,9 @@ from django.db import transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseNotFound, JsonResponse
 from django.utils import timezone
 
+from apps.subscriptions.guards import may_sign_in
+from apps.subscriptions.services import current_state as subscription_state
+
 from .context import activated
 from .models import Farm, FarmDomain
 
@@ -93,9 +96,11 @@ class FarmSessionMiddleware:
             ):
                 return self._support_request(request, farm, user)
             if farm is not None:
+                member = Membership.objects.filter(person=user, is_active=True).first()
                 valid = (
                     request.session.get("farm_id") == farm.pk
-                    and Membership.objects.filter(person=user, is_active=True).exists()
+                    and member is not None
+                    and may_sign_in(member.role, subscription_state(farm.pk))
                 )
             else:
                 valid = bool(getattr(user, "is_platform", False))

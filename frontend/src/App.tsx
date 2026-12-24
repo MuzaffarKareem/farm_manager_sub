@@ -31,7 +31,9 @@ import ReturnForm from "./pages/ReturnForm";
 import Returns from "./pages/Returns";
 import VendorPayments from "./pages/VendorPayments";
 import { ChangePassword, JoinAnotherFarm } from "./pages/Account";
+import AuditLog from "./pages/AuditLog";
 import Roles from "./pages/Roles";
+import SupportAccess from "./pages/SupportAccess";
 import Users from "./pages/Users";
 import Vendors from "./pages/Vendors";
 import { VendorStatement } from "./pages/Statement";
@@ -61,7 +63,9 @@ export const MENU: MenuItem[] = [
   { to: "/partners", label: "Partners", code: "partners.view" },
   { to: "/profit", label: "Profit & shares", code: "partners.view" },
   { to: "/reports", label: "Reports", code: "reports.view" },
+  { to: "/audit", label: "Audit log", code: "audit.view" },
   { to: "/users", label: "People", code: "users.view" },
+  { to: "/support", label: "Support access", code: "users.manage" },
   { to: "/roles", label: "Roles", code: "users.view" },
 ];
 
@@ -80,6 +84,11 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
   useEffect(() => { document.title = me.farm; }, [me.farm]);
   return (
     <div className="shell">
+      {me.support && (
+        <p role="status" className="flag" style={{ gridColumn: "1 / -1", margin: 0, padding: "0.5rem 1rem" }}>
+          Support session: {me.support.operator} is looking at this farm, read-only, until {new Date(me.support.ends_at).toLocaleString()}.
+        </p>
+      )}
       <nav aria-label="Main menu">
         <h2 className="farm">{me.farm}</h2>
         {(farms.data?.length ?? 0) > 1 && (
@@ -134,6 +143,8 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           <Route path="/reports/:key" element={<ReportPage me={me} />} />
           <Route path="/users" element={<Users me={me} />} />
           <Route path="/roles" element={<Roles me={me} />} />
+          <Route path="/audit" element={<AuditLog />} />
+          <Route path="/support" element={<SupportAccess />} />
           <Route path="/password" element={<ChangePassword />} />
           <Route path="/join-farm" element={<JoinAnotherFarm />} />
           <Route path="*" element={<p>Page not found.</p>} />

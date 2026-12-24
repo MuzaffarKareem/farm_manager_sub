@@ -203,3 +203,27 @@ class SignInFailure(FarmOwned):
             models.Index(fields=["farm", "kind", "username", "at"], name="signinfail_user_idx"),
             models.Index(fields=["farm", "kind", "address", "at"], name="signinfail_addr_idx"),
         ]
+
+
+class SupportAccessGrant(models.Model):
+    """The Owner lets the platform operator look at this farm, read-only, for a set time
+    (SRS 17.7). Platform table: the operator reads it from the platform address, so it carries a
+    farm column but no row-level security (explicit entry in ``PLATFORM_TABLES_WITH_FARM_ID``)."""
+
+    farm = models.ForeignKey("farms.Farm", on_delete=models.PROTECT, related_name="+")
+    granted_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    starts_at = models.DateTimeField(default=timezone.now)
+    ends_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["farm", "-ends_at"], name="supportgrant_farm_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(ends_at__gt=models.F("starts_at")),
+                name="supportgrant_ends_after_start",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"support for farm {self.farm_id} until {self.ends_at:%Y-%m-%d %H:%M}"

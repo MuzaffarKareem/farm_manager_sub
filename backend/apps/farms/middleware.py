@@ -8,7 +8,7 @@ from collections.abc import Callable
 from django.conf import settings
 from django.contrib.auth import logout
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse, HttpResponseNotFound
+from django.http import HttpRequest, HttpResponse, HttpResponseNotFound, JsonResponse
 from django.utils import timezone
 
 from .context import activated
@@ -86,6 +86,12 @@ class FarmSessionMiddleware:
         farm = getattr(request, "farm", None)
         user = request.user
         if user.is_authenticated:
+            if (
+                farm is not None
+                and getattr(user, "is_platform", False)
+                and request.session.get("support_grant_id")
+            ):
+                return self._support_request(request, farm, user)
             if farm is not None:
                 valid = (
                     request.session.get("farm_id") == farm.pk
@@ -95,4 +101,32 @@ class FarmSessionMiddleware:
                 valid = bool(getattr(user, "is_platform", False))
             if not valid:
                 logout(request)
+        return self.get_response(request)
+
+    def _support_request(self, request: HttpRequest, farm: Farm, user: object) -> HttpResponse:
+        """An operator inside a support session (SRS 17.7): valid only while the Owner's grant
+        is on; every request is written to THIS farm's audit log; nothing but reading is
+        allowed."""
+        from apps.accounts import support
+        from apps.audit import services as audit
+
+        grant = support.grant_is_valid(request.session.get("support_grant_id"), farm.pk)
+        if grant is None or request.session.get("farm_id") != farm.pk:
+            logout(request)  # the grant ended or ran out: the session is over
+            return self.get_response(request)
+        request.support_grant = grant  # type: ignore[attr-defined]
+        audit.record(
+            user,
+            "support.request",
+            "Request",
+            "",
+            None,
+            {
+                "operator": getattr(user, "login_name", ""),
+                "method": request.method,
+                "path": request.path,
+            },
+        )
+        if request.method not in ("GET", "HEAD", "OPTIONS") and request.path != "/api/auth/logout/":
+            return JsonResponse({"detail": "A support session is read-only."}, status=403)
         return self.get_response(request)

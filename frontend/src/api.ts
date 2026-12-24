@@ -67,10 +67,12 @@ export async function getFarm(): Promise<{ name: string; currency_label: string 
 
 export interface Me {
   farm_username: string;
-  role: "owner" | "admin" | "custom";
+  role: "owner" | "admin" | "custom" | "support";
   role_name?: string;
   /** Permission codes of the signed-in person. The menu follows them; the server is the guard. */
   permissions?: string[];
+  /** Set only inside a support session (the operator looking in); shown as a banner. */
+  support?: { operator: string; ends_at: string };
   farm: string;
   address: string;
   phone: string;

@@ -18,7 +18,11 @@ APPEND_ONLY_TABLES: list[str] = [
 
 # Platform tables that reference a farm but belong to the platform, not to a farm (FR-T2).
 # They must stay readable with no farm set, so they have no RLS. Add to this list deliberately.
-PLATFORM_TABLES_WITH_FARM_ID: list[str] = ["farms_farmdomain", "accounts_personfarm"]
+PLATFORM_TABLES_WITH_FARM_ID: list[str] = [
+    "farms_farmdomain",
+    "accounts_personfarm",
+    "accounts_supportaccessgrant",
+]
 
 _FARM_EXPR = "(SELECT NULLIF(current_setting('app.farm_id', true), '')::bigint)"
 

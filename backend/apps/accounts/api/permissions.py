@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.codes import ALL_CODES, codes_for_role
 from apps.accounts.models import Membership
+from apps.accounts.support import SUPPORT_CODES
 
 _CACHE_ATTR = "_farmledger_permission_codes"
 
@@ -28,6 +29,9 @@ def codes_of(request: Request) -> frozenset[str]:
         return cached  # type: ignore[no-any-return]
     codes: frozenset[str] = frozenset()
     user = request.user
+    if getattr(inner, "support_grant", None) is not None:  # an operator under the Owner's grant
+        setattr(inner, _CACHE_ATTR, SUPPORT_CODES)
+        return SUPPORT_CODES
     if user and user.is_authenticated:
         membership = (
             Membership.objects.filter(person=user, is_active=True)

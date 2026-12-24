@@ -2,11 +2,14 @@
 
 from django.urls import include, path
 
+from apps.audit.api import audit_log
 from apps.operator.views import health
 
 urlpatterns = [
     path("health/", health),
     path("api/auth/", include("apps.accounts.api.urls")),
+    path("api/support/", include("apps.accounts.api.support_urls")),
+    path("api/audit/", audit_log, name="audit-log"),
     path("api/users/", include("apps.accounts.api.users_urls")),
     path("api/invitations/", include("apps.accounts.api.invitations_urls")),
     path("api/roles/", include("apps.accounts.api.roles_urls")),

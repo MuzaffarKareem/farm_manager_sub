@@ -72,6 +72,22 @@ def logout_view(request: Request) -> Response:
 def me(request: Request) -> Response:
     from apps.farms.models import FarmProfile
 
+    grant = getattr(request._request, "support_grant", None)
+    operator = getattr(request.user, "login_name", "")
+    if grant is not None:  # the operator inside a support session: the banner shows on every screen
+        return Response(
+            {
+                "farm_username": operator,
+                "role": "support",
+                "role_name": "Support",
+                "permissions": sorted(codes_of(request)),
+                "farm": request._request.farm.name,  # type: ignore[attr-defined]
+                "address": "",
+                "phone": "",
+                "support": {"operator": operator, "ends_at": grant.ends_at.isoformat()},
+            }
+        )
+
     membership = (
         Membership.objects.select_related("custom_role")
         .filter(person=request.user, is_active=True)

@@ -6,7 +6,9 @@ import { afterEach, expect, test, vi } from "vitest";
 import { Shell } from "../App";
 import type { Me } from "../api";
 import { ChangePassword, JoinAnotherFarm } from "./Account";
+import AuditLog from "./AuditLog";
 import LoginPage from "./LoginPage";
+import SupportAccess from "./SupportAccess";
 import Users from "./Users";
 
 afterEach(() => vi.restoreAllMocks());
@@ -22,6 +24,7 @@ function mock(farms: unknown[], sent: Sent[] = []) {
       : path === "/api/auth/farm/" ? { name: "Farm A", currency_label: "" }
       : path === "/api/invitations/" && (init?.method ?? "GET") === "POST" ? { id: 1, code: "ABCD-EFGH-JKMN-PQRS" }
       : path === "/api/invitations/" ? [{ id: 1, role_name: "Admin", state: "waiting", expires_at: "2026-12-31T00:00:00Z", used_by: null }]
+      : path === "/api/support/" ? { active: null, history: [], default_hours: 24, max_hours: 72 }
       : path === "/api/users/" || path === "/api/roles/" || path === "/api/pickers/partners/" ? [] : {};
     return new Response(JSON.stringify(data), { status: 200 });
   }));
@@ -89,4 +92,36 @@ test("join another farm sends the address, code and the new username", async () 
   await userEvent.type(screen.getByLabelText("Your username in that farm"), "admin-b");
   await userEvent.click(screen.getByRole("button", { name: "Join farm" }));
   await waitFor(() => expect(sent.some((s) => s.url === "/api/auth/accept-invitation/")).toBe(true));
+});
+
+test("the support banner shows on every screen of a support session", async () => {
+  mock([]);
+  const op: Me = { ...owner, role: "support", farm_username: "ops1", permissions: ["sales.view"],
+    support: { operator: "ops1", ends_at: "2026-12-31T00:00:00Z" } };
+  wrap(<Shell me={op} onSignedOut={() => {}} />, "/password");
+  expect(await screen.findByText(/Support session: ops1/)).toBeInTheDocument();
+});
+
+test("the Owner can allow support access for a number of hours", async () => {
+  const sent = mock([]);
+  wrap(<SupportAccess />);
+  await userEvent.type(await screen.findByLabelText(/^Hours/), "2");
+  await userEvent.click(screen.getByRole("button", { name: "Allow support" }));
+  await waitFor(() => expect(sent.some((s) => s.url === "/api/support/allow/")).toBe(true));
+  expect(JSON.parse(sent.find((s) => s.url === "/api/support/allow/")!.body!)).toEqual({ hours: 2 });
+});
+
+test("the audit log sends the filters and pages", async () => {
+  const sent: Sent[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    sent.push({ url, method: "GET" });
+    return new Response(JSON.stringify({ rows: [{ id: 1, at: "2026-12-24T10:00:00Z", user: "owner", action: "user.add", object_type: "Membership", object_id: "3", before: null, after: { farm_username: "zed1" } }], page: 1, pages: 3, page_size: 50, total: 120 }), { status: 200 });
+  }));
+  wrap(<AuditLog />);
+  expect(await screen.findByText("user.add")).toBeInTheDocument();
+  expect(screen.getByText(/120 entries/)).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("Text"), "zed");
+  await waitFor(() => expect(sent.some((s) => s.url.includes("q=zed"))).toBe(true));
+  await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  await waitFor(() => expect(sent.some((s) => s.url.includes("page=2"))).toBe(true));
 });

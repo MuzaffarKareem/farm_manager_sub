@@ -13,6 +13,11 @@ DEBUG = env.bool("DJANGO_DEBUG", default=False)
 
 # Farm addresses are subdomains of these suffixes; the platform console has its own host(s).
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[".localhost", "testserver"])
+# Sign-in lock (FR-U-10): this many refusals inside the window lock that farm username, and that
+# address, for as long as the count stays at the limit. Numbers are settings, not code.
+SIGNIN_MAX_FAILURES = env.int("SIGNIN_MAX_FAILURES", default=5)
+SIGNIN_WINDOW_MINUTES = env.int("SIGNIN_WINDOW_MINUTES", default=15)
+
 PLATFORM_HOSTS = env.list("PLATFORM_HOSTS", default=["platform.localhost"])
 
 INSTALLED_APPS = [

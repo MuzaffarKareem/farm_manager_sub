@@ -10,7 +10,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts import services
+from apps.accounts import lockout, services
 from apps.accounts.api.permissions import codes_of
 from apps.accounts.models import Membership, PersonFarm
 from apps.core.api import body, handled
@@ -18,6 +18,12 @@ from apps.farms.models import FarmDomain
 
 # One message whether the name, the password or the farm is wrong (FR-U-2).
 BAD_LOGIN = {"detail": "Wrong username or password."}
+
+
+def _address(request: Any) -> str:
+    """The caller's address as the web server sees it. Behind a proxy the proxy must pass the
+    real address on as REMOTE_ADDR (not a header a caller can write)."""
+    return str(request.META.get("REMOTE_ADDR", ""))[:45]
 
 
 @api_view(["GET"])
@@ -36,13 +42,17 @@ def login_view(request: Request) -> Response:
     http_request = request._request
     data: dict[str, Any] = dict(request.data) if hasattr(request.data, "keys") else {}
     data = {k: (v[0] if isinstance(v, list) else v) for k, v in data.items()}
+    username = str(data.get("username", ""))
+    address = _address(http_request)
+    if lockout.is_locked(lockout.SIGNIN, username, address):  # same answer as a wrong password
+        return Response(BAD_LOGIN, status=status.HTTP_400_BAD_REQUEST)
     person = authenticate(
-        http_request,
-        farm_username=str(data.get("username", "")),
-        password=str(data.get("password", "")),
+        http_request, farm_username=username, password=str(data.get("password", ""))
     )
     if person is None:
+        lockout.record_failure(lockout.SIGNIN, username, address)
         return Response(BAD_LOGIN, status=status.HTTP_400_BAD_REQUEST)
+    lockout.clear(lockout.SIGNIN, username)
     login(http_request, person, backend="apps.accounts.backends.MembershipBackend")
     http_request.session["farm_id"] = http_request.farm.pk  # type: ignore[attr-defined]
     if not data.get("keep_signed_in"):
@@ -103,12 +113,21 @@ def farm_info(request: Request) -> Response:
 def join(request: Request) -> Response:
     """A new person joins THIS farm with an invitation code, a username and a password."""
     d = body(request)
-    services.join_with_invitation(
-        code=d.get("code"),
-        farm_username=d.get("farm_username"),
-        password=d.get("password"),
-        display_name=d.get("display_name", ""),
-    )
+    address = _address(request._request)
+    if lockout.is_locked(lockout.JOIN, "", address):
+        return Response({"detail": services.INVALID_INVITATION}, status=400)
+    try:
+        services.join_with_invitation(
+            code=d.get("code"),
+            farm_username=d.get("farm_username"),
+            password=d.get("password"),
+            display_name=d.get("display_name", ""),
+        )
+    except services.UserError as exc:
+        if str(exc) == services.INVALID_INVITATION:  # only bad CODES count, not weak passwords
+            lockout.record_failure(lockout.JOIN, "", address)
+        # Answer here (not re-raise): the failure row must be committed with the request.
+        return Response({"detail": str(exc)}, status=400)
     return Response({"detail": "Welcome. Sign in with your new username."}, status=201)
 
 
@@ -117,12 +136,20 @@ def join(request: Request) -> Response:
 def accept_invitation_view(request: Request) -> Response:
     """A person who already has a login joins a second farm, found from its address."""
     d = body(request)
-    services.accept_invitation(
-        person=request.user,
-        address=d.get("address"),
-        code=d.get("code"),
-        farm_username=d.get("farm_username"),
-    )
+    caller = _address(request._request)
+    if lockout.is_locked(lockout.JOIN, "", caller):
+        return Response({"detail": services.INVALID_INVITATION}, status=400)
+    try:
+        services.accept_invitation(
+            person=request.user,
+            address=d.get("address"),
+            code=d.get("code"),
+            farm_username=d.get("farm_username"),
+        )
+    except services.UserError as exc:
+        if str(exc) == services.INVALID_INVITATION:
+            lockout.record_failure(lockout.JOIN, "", caller)
+        return Response({"detail": str(exc)}, status=400)
     return Response(
         {"detail": "You can now sign in to that farm with the new username."}, status=201
     )

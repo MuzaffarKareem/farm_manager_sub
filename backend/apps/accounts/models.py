@@ -5,6 +5,7 @@ from typing import Any
 
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.db import models
+from django.utils import timezone
 
 from apps.accounts.codes import OWNER_ONLY
 from apps.farms.models import FarmOwned
@@ -185,4 +186,20 @@ class Invitation(FarmOwned):
                 | (models.Q(role="custom", custom_role__isnull=False)),
                 name="invitation_role_valid",
             ),
+        ]
+
+
+class SignInFailure(FarmOwned):
+    """One refused sign-in (or refused invitation code) in this farm, kept only long enough to
+    count recent failures per farm username and per address (FR-U-10)."""
+
+    kind = models.CharField(max_length=10)  # "signin" or "join"
+    username = models.CharField(max_length=50, blank=True)
+    address = models.CharField(max_length=45, blank=True)
+    at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["farm", "kind", "username", "at"], name="signinfail_user_idx"),
+            models.Index(fields=["farm", "kind", "address", "at"], name="signinfail_addr_idx"),
         ]

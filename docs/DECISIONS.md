@@ -174,3 +174,10 @@ Defaults are assumed and may be changed by the owner. Last updated 2026-12-21.
 - Change my password revokes the person's other sessions in every farm (Django ties a session to the password hash) and keeps the current one.
 - The sign-in lock (decision 5) and the unlimited guess rate on the join endpoint: the join and login endpoints get the failure counter in M7d.
 - The M1/M2 open deviations remain open (farms_farmdomain and accounts_personfarm have no RLS by design; TRUNCATE for table owner on audit and journal tables; SECURITY DEFINER trigger functions; composite-FK check; lock order).
+
+## M7d notes (sign-in lock)
+- `SignInFailure` is a farm table (RLS), so a lock in Farm A never touches Farm B. Limits are settings (`SIGNIN_MAX_FAILURES` 5, `SIGNIN_WINDOW_MINUTES` 15); the lock is simply "the count in the window is at the limit", so it lifts by itself as failures age out (up to 15 minutes after the fifth failure).
+- Counted per farm username (unknown names too, so a lock reveals nothing) and per address. While locked the password is not checked, the answer equals the wrong-password answer, and further attempts add no rows (a lock is not extended). A good sign-in clears that name's failures. Rows older than the window are deleted on the next failure.
+- Address is `REMOTE_ADDR` only. Behind a proxy the proxy must supply the real client address as `REMOTE_ADDR`; reading `X-Forwarded-For` would let a caller choose the address that is counted. To be settled with deployment (M9).
+- The lock start is audited once per cause (`signin.lockout`, by username or address, no secrets). Invitation codes use the same counter by address (`invitation.lockout`); only a wrong code counts, not a weak password or taken username.
+- The M1/M2 open deviations remain open (farms_farmdomain and accounts_personfarm have no RLS by design; TRUNCATE for table owner on audit and journal tables; SECURITY DEFINER trigger functions; composite-FK check; lock order).

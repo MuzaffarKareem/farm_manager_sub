@@ -9,6 +9,7 @@ export const requirements: Requirement[] = [
   { id: "FR-T8", title: "One transaction per farm request, set_config first", milestone: "M1", status: "done" },
   { id: "FR-T10", title: "Session belongs to its farm", milestone: "M1", status: "done" },
   { id: "FR-U-2", title: "Farm username sign-in, identical error", milestone: "M1", status: "done" },
+  { id: "FR-U-10", title: "Sign-in lock: 5 failures in 15 minutes per farm username and per address, same message, audited", milestone: "M7", status: "done" },
   { id: "FR-U-13", title: "Custom roles screen: ticks per module, Owner-only codes never offered or stored", milestone: "M7", status: "done" },
   { id: "FR-U-5", title: "People screen: add with first password, role, deactivate, partner link", milestone: "M7", status: "done" },
   { id: "FR-U-6", title: "Owner resets a single-farm person's password", milestone: "M7", status: "done" },

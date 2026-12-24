@@ -9,19 +9,19 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.api.permissions import IsFarmStaff
+from apps.accounts.api.permissions import HasPermission
 from apps.ledger import selectors
 from apps.ledger.models import Account
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("ledger.view")])
 def accounts(request: Request) -> Response:
     return Response(list(Account.objects.values("id", "code", "name", "is_active")))
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("ledger.view")])
 def trial_balance(request: Request) -> Response:
     """Read-only. The total is zero when the books balance (NF1)."""
     raw = request.query_params.get("as_of")

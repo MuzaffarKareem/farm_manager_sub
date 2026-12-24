@@ -11,7 +11,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.api.permissions import IsFarmStaff
+from apps.accounts.api.permissions import HasPermission
 from apps.approvals import services as approvals
 from apps.approvals.models import Status
 from apps.core.api import approve_if_owner, body, handled, idempotent, parse_date
@@ -59,7 +59,7 @@ def _qs() -> Any:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("returns.view", write="returns.create")])
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def returns(request: Request) -> Response:
@@ -95,7 +95,7 @@ def returns(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("returns.view", write="returns.create")])
 @handled(*ERRORS, conflict=STATE)
 def return_detail(request: Request, pk: int) -> Response:
     doc = get_object_or_404(_qs(), pk=pk)
@@ -110,7 +110,7 @@ def return_detail(request: Request, pk: int) -> Response:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("returns.create")])
 @handled(*ERRORS)
 def returnable(request: Request) -> Response:
     """What can still come back from an invoice, with its rates (FR-R1, FR-R2)."""

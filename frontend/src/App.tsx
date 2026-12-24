@@ -33,7 +33,7 @@ import VendorPayments from "./pages/VendorPayments";
 import Vendors from "./pages/Vendors";
 import { VendorStatement } from "./pages/Statement";
 
-export interface MenuItem { to: string; label: string; roles: Array<"owner" | "admin"> }
+export interface MenuItem { to: string; label: string; roles: Array<Me["role"]> }
 export const MENU: MenuItem[] = [
   { to: "/dashboard", label: "Dashboard", roles: ["owner", "admin"] },
   { to: "/approvals", label: "Approvals", roles: ["owner", "admin"] },

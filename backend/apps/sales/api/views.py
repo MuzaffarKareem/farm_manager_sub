@@ -10,7 +10,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.api.permissions import IsFarmStaff
+from apps.accounts.api.permissions import HasPermission
 from apps.accounts.models import Membership
 from apps.approvals import services as approvals
 from apps.approvals.models import Status
@@ -95,7 +95,7 @@ def _detail(pk: int) -> dict[str, Any]:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("sales.view", write="sales.create")])
 @idempotent
 @handled(SalesError, PaymentError, approvals.ApprovalError)
 def invoices(request: Request) -> Response:
@@ -156,7 +156,7 @@ def invoices(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("sales.view", write="sales.create")])
 @handled(SalesError, PaymentError, approvals.ApprovalError, conflict=(approvals.InvalidState,))
 def invoice_detail(request: Request, pk: int) -> Response:
     invoice = get_object_or_404(Invoice.objects.select_related("customer"), pk=pk)
@@ -177,13 +177,13 @@ def invoice_detail(request: Request, pk: int) -> Response:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("sales.create")])
 def last_rates(request: Request) -> Response:
     return Response({str(k): _money(v) for k, v in selectors.last_rates().items()})
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("sales.view", write="sales.create")])
 @idempotent
 @handled(SalesError, approvals.ApprovalError)
 def opening_balances(request: Request) -> Response:

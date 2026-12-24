@@ -11,7 +11,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.api.permissions import IsFarmStaff
+from apps.accounts.api.permissions import HasPermission
 from apps.approvals import services as approvals
 from apps.approvals.models import Status
 from apps.cash import services
@@ -119,7 +119,7 @@ def _edit(request: Request, doc: Any, keys: dict[str, str]) -> None:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("cash.view", write="cash.create")])
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def opening_balances(request: Request) -> Response:
@@ -139,7 +139,7 @@ def opening_balances(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("cash.view", write="cash.create")])
 @handled(*ERRORS, conflict=STATE)
 def opening_balance_detail(request: Request, pk: int) -> Response:
     doc = get_object_or_404(CashOpeningBalance.objects.select_related("financial_account"), pk=pk)
@@ -159,7 +159,7 @@ def opening_balance_detail(request: Request, pk: int) -> Response:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("cash.view", write="cash.create")])
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def transfers(request: Request) -> Response:
@@ -180,7 +180,7 @@ def transfers(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("cash.view", write="cash.create")])
 @handled(*ERRORS, conflict=STATE)
 def transfer_detail(request: Request, pk: int) -> Response:
     qs = Transfer.objects.select_related("from_account", "to_account")
@@ -204,7 +204,7 @@ def transfer_detail(request: Request, pk: int) -> Response:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("cash.view", write="cash.create")])
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def adjustments(request: Request) -> Response:
@@ -226,7 +226,7 @@ def adjustments(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("cash.view", write="cash.create")])
 @handled(*ERRORS, conflict=STATE)
 def adjustment_detail(request: Request, pk: int) -> Response:
     qs = CashAdjustment.objects.select_related("financial_account")
@@ -250,7 +250,7 @@ def adjustment_detail(request: Request, pk: int) -> Response:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("cash.view", write="cash.create")])
 @handled(*ERRORS)
 def counts(request: Request) -> Response:
     if request.method == "GET":
@@ -269,7 +269,7 @@ def counts(request: Request) -> Response:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("cash.view", write="cash.create")])
 def count_detail(request: Request, pk: int) -> Response:
     return Response(
         ser_count(get_object_or_404(CashCount.objects.select_related("financial_account"), pk=pk))

@@ -8,7 +8,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.api.permissions import IsFarmOwner, IsFarmStaff
+from apps.accounts.api.permissions import HasAnyPermission, HasPermission, codes_of
+from apps.accounts.codes import DOC_TYPE_VIEW_CODE, VIEW_CODES
 from apps.accounts.models import Membership
 from apps.approvals import registry, services
 from apps.approvals.models import FinancialDocument, Status
@@ -34,13 +35,20 @@ def _usernames() -> dict[int, str]:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasAnyPermission(*VIEW_CODES)])
 def queue(request: Request) -> Response:
-    """Pending documents of every type, oldest first (FR-A7). Read-only for Admin."""
+    """Pending documents, oldest first (FR-A7), of the types the person may view (decision 4)."""
     names = _usernames()
+    held = codes_of(request)
+
+    def visible(doc_type: str) -> bool:
+        code = DOC_TYPE_VIEW_CODE.get(doc_type)  # a type with no listed code needs every view code
+        return code in held if code else set(VIEW_CODES) <= held
+
     rows = [
         _serialize(doc, names)
         for model in registry.all_types().values()
+        if visible(model.doc_type)
         for doc in model.objects.filter(status=Status.PENDING)
     ]
     rows.sort(key=lambda r: (r["doc_date"], r["number"]))
@@ -48,7 +56,7 @@ def queue(request: Request) -> Response:
 
 
 @api_view(["POST"])
-@permission_classes([IsFarmOwner])
+@permission_classes([HasPermission("approvals.decide")])
 def decide(request: Request, doc_type: str, pk: int, action: str) -> Response:
     """Approve, reject, cancel or reverse. Owner only; the service checks again."""
     model = registry.get_type(doc_type)

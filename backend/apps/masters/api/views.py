@@ -9,7 +9,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.api.permissions import IsFarmStaff
+from apps.accounts.api.permissions import HasPermission
 from apps.core.api import body, handled
 from apps.ledger.selectors import customer_statement
 from apps.masters import selectors, services
@@ -49,7 +49,7 @@ def _item(i: Item) -> dict[str, Any]:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.view", write="masters.change")])
 @handled(MasterError)
 def customers(request: Request) -> Response:
     if request.method == "GET":
@@ -66,7 +66,7 @@ def customers(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.view", write="masters.change")])
 @handled(MasterError)
 def customer_detail(request: Request, pk: int) -> Response:
     customer = get_object_or_404(selectors.customers_with_balances(), pk=pk)
@@ -77,7 +77,7 @@ def customer_detail(request: Request, pk: int) -> Response:
 
 
 @api_view(["POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.change")])
 @handled(MasterError)
 def customer_set_active(request: Request, pk: int, action: str) -> Response:
     if action not in ("activate", "deactivate"):
@@ -90,13 +90,13 @@ def customer_set_active(request: Request, pk: int, action: str) -> Response:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.view")])
 def units(request: Request) -> Response:
     return Response(list(Unit.objects.order_by("id").values("id", "code", "name", "eggs")))
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.view", write="masters.change")])
 @handled(MasterError)
 def items(request: Request) -> Response:
     if request.method == "GET":
@@ -115,7 +115,7 @@ def items(request: Request) -> Response:
 
 
 @api_view(["PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.change")])
 @handled(MasterError)
 def item_detail(request: Request, pk: int) -> Response:
     item = get_object_or_404(Item.objects.select_related("category"), pk=pk)
@@ -124,7 +124,7 @@ def item_detail(request: Request, pk: int) -> Response:
 
 
 @api_view(["POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.change")])
 @handled(MasterError)
 def item_set_active(request: Request, pk: int, action: str) -> Response:
     if action not in ("activate", "deactivate"):
@@ -135,7 +135,7 @@ def item_set_active(request: Request, pk: int, action: str) -> Response:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.view", write="masters.change")])
 @handled(MasterError)
 def categories(request: Request) -> Response:
     if request.method == "GET":
@@ -156,7 +156,7 @@ def _opt_date(value: Any, what: str) -> datetime.date | None:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 @handled(MasterError)
 def statement(request: Request, pk: int) -> Response:
     """Customer statement for a period (FR-C4)."""

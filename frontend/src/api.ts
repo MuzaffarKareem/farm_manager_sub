@@ -36,7 +36,16 @@ export async function getFarm(): Promise<{ name: string; currency_label: string 
   return r.json();
 }
 
-export interface Me { farm_username: string; role: "owner" | "admin"; farm: string; address: string; phone: string }
+export interface Me {
+  farm_username: string;
+  role: "owner" | "admin" | "custom";
+  role_name?: string;
+  /** Permission codes of the signed-in person. The menu follows them; the server is the guard. */
+  permissions?: string[];
+  farm: string;
+  address: string;
+  phone: string;
+}
 
 export async function signIn(username: string, password: string, keep: boolean): Promise<string | null> {
   await fetch("/api/auth/csrf/");

@@ -10,6 +10,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from apps.accounts.api.permissions import codes_of
 from apps.accounts.models import Membership
 
 # One message whether the name, the password or the farm is wrong (FR-U-2).
@@ -58,12 +59,17 @@ def logout_view(request: Request) -> Response:
 def me(request: Request) -> Response:
     from apps.farms.models import FarmProfile
 
-    membership = Membership.objects.get(person=request.user)
+    membership = Membership.objects.select_related("custom_role").get(person=request.user)
+    custom = membership.custom_role
+    role_name = custom.name if custom else membership.get_role_display()
     profile = FarmProfile.objects.first()  # what documents print under the farm name
     return Response(
         {
             "farm_username": membership.farm_username,
             "role": membership.role,
+            "role_name": role_name,
+            # Comfort for the menu only (FR-U-15): the server guards every route.
+            "permissions": sorted(codes_of(request)),
             "farm": request._request.farm.name,  # type: ignore[attr-defined]
             "address": profile.address if profile else "",
             "phone": profile.phone if profile else "",

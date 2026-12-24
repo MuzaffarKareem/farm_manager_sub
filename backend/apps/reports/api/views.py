@@ -12,7 +12,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.api.permissions import IsFarmOwner, IsFarmStaff
+from apps.accounts.api.permissions import HasPermission
 from apps.reports import accounts, aging, carryover, day, money, month, sales
 from apps.reports import dashboard as dash
 from apps.reports.csvout import to_csv
@@ -81,7 +81,7 @@ def respond(request: Request, build: Callable[[Any], Report]) -> Response | Http
 
 def _ranged(fn: Callable[[Any], Report]) -> Callable[[Request], Response | HttpResponse]:
     @api_view(["GET"])
-    @permission_classes([IsFarmStaff])
+    @permission_classes([HasPermission("reports.view")])
     def view(request: Request) -> Response | HttpResponse:
         return respond(request, lambda today: fn(read_period(request.query_params, today)))
 
@@ -95,7 +95,7 @@ sales_by_customer = _ranged(sales.sales_by_customer)
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def payments_received(request: Request) -> Response | HttpResponse:
     group = request.query_params.get("group", "customer")
 
@@ -108,7 +108,7 @@ def payments_received(request: Request) -> Response | HttpResponse:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def cash_book(request: Request) -> Response | HttpResponse:
     return respond(
         request,
@@ -119,7 +119,7 @@ def cash_book(request: Request) -> Response | HttpResponse:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def trial_balance(request: Request) -> Response | HttpResponse:
     return respond(
         request, lambda today: money.trial_balance(read_as_of(request.query_params, today))
@@ -127,7 +127,7 @@ def trial_balance(request: Request) -> Response | HttpResponse:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def money_check(request: Request) -> Response | HttpResponse:
     return respond(
         request, lambda today: money.money_check(read_as_of(request.query_params, today))
@@ -135,7 +135,7 @@ def money_check(request: Request) -> Response | HttpResponse:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def day_summary(request: Request) -> Response | HttpResponse:
     return respond(
         request,
@@ -146,7 +146,7 @@ def day_summary(request: Request) -> Response | HttpResponse:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def receivables_aging(request: Request) -> Response | HttpResponse:
     return respond(
         request, lambda today: aging.receivables_aging(read_as_of(request.query_params, today))
@@ -154,7 +154,7 @@ def receivables_aging(request: Request) -> Response | HttpResponse:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def payables_aging(request: Request) -> Response | HttpResponse:
     return respond(
         request, lambda today: aging.payables_aging(read_as_of(request.query_params, today))
@@ -162,7 +162,7 @@ def payables_aging(request: Request) -> Response | HttpResponse:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def partner_balances(request: Request) -> Response | HttpResponse:
     return respond(
         request, lambda today: accounts.partner_balances(read_as_of(request.query_params, today))
@@ -170,7 +170,7 @@ def partner_balances(request: Request) -> Response | HttpResponse:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def expense_detail(request: Request) -> Response | HttpResponse:
     return respond(
         request,
@@ -181,7 +181,7 @@ def expense_detail(request: Request) -> Response | HttpResponse:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def monthly_summary(request: Request) -> Response | HttpResponse:
     def build(today: Any) -> Report:
         params = dict(request.query_params.items())
@@ -194,7 +194,7 @@ def monthly_summary(request: Request) -> Response | HttpResponse:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def income_expenses(request: Request) -> Response | HttpResponse:
     return respond(
         request, lambda today: month.income_expenses(read_period(request.query_params, today))
@@ -202,7 +202,7 @@ def income_expenses(request: Request) -> Response | HttpResponse:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def cost_per_box(request: Request) -> Response | HttpResponse:
     return respond(
         request, lambda today: month.cost_per_box(read_period(request.query_params, today))
@@ -214,12 +214,11 @@ def _last_month(today: Any) -> Any:
 
 
 @api_view(["GET", "PUT"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view", write="reports.carry_over_edit")])
 def carry_over(request: Request) -> Response | HttpResponse:
-    """GET: the carry-over for a month (Owner and Admin). PUT: type the stock left (Owner only)."""
+    """GET: the carry-over for a month (reports.view). PUT: the stock left (Owner only: the guard
+    needs reports.carry_over_edit and the service checks again)."""
     if request.method == "PUT":
-        if not IsFarmOwner().has_permission(request, None):  # type: ignore[arg-type]
-            return Response({"detail": "Only the Owner can enter leftover stock"}, status=403)
         farm = request._request.farm  # type: ignore[attr-defined]
         today = farm_today(farm)
         data = request.data if isinstance(request.data, dict) else {}
@@ -245,7 +244,7 @@ def carry_over(request: Request) -> Response | HttpResponse:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 def dashboard(request: Request) -> Response:
     """FR-RP1: every dashboard figure in one request."""
     farm = request._request.farm  # type: ignore[attr-defined]

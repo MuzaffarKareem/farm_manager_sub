@@ -11,7 +11,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.api.permissions import IsFarmStaff
+from apps.accounts.api.permissions import HasPermission
 from apps.approvals import services as approvals
 from apps.approvals.models import Status
 from apps.core.api import approve_if_owner, body, handled, idempotent, parse_date
@@ -58,7 +58,7 @@ def ser_vendor(v: Vendor, balance: Decimal | None = None) -> dict[str, Any]:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.view", write="masters.change")])
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def vendors(request: Request) -> Response:
@@ -87,7 +87,7 @@ def vendors(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.view", write="masters.change")])
 @handled(*ERRORS, conflict=STATE)
 def vendor_detail(request: Request, pk: int) -> Response:
     _need_enabled()
@@ -101,7 +101,7 @@ def vendor_detail(request: Request, pk: int) -> Response:
 
 
 @api_view(["POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.change")])
 @handled(*ERRORS)
 def vendor_active(request: Request, pk: int, action: str) -> Response:
     if action not in ("activate", "deactivate"):
@@ -127,7 +127,7 @@ def ser_item(i: PurchaseItem) -> dict[str, Any]:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.view", write="masters.change")])
 @idempotent
 @handled(*ERRORS)
 def items(request: Request) -> Response:
@@ -151,7 +151,7 @@ def items(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.view", write="masters.change")])
 @handled(*ERRORS)
 def item_detail(request: Request, pk: int) -> Response:
     _need_enabled()
@@ -165,7 +165,7 @@ def item_detail(request: Request, pk: int) -> Response:
 
 
 @api_view(["POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.change")])
 @handled(*ERRORS)
 def item_active(request: Request, pk: int, action: str) -> Response:
     if action not in ("activate", "deactivate"):
@@ -222,7 +222,7 @@ def ser_vob(d: VendorOpeningBalance) -> dict[str, Any]:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("purchases.view", write="purchases.create")])
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def opening_balances(request: Request) -> Response:
@@ -242,7 +242,7 @@ def opening_balances(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("purchases.view", write="purchases.create")])
 @handled(*ERRORS, conflict=STATE)
 def opening_balance_detail(request: Request, pk: int) -> Response:
     _need_enabled()
@@ -310,7 +310,7 @@ def _bill_detail(pk: int) -> dict[str, Any]:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("purchases.view", write="purchases.create")])
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def bills(request: Request) -> Response:
@@ -352,7 +352,7 @@ def bills(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("purchases.view", write="purchases.create")])
 @handled(*ERRORS, conflict=STATE)
 def bill_detail(request: Request, pk: int) -> Response:
     _need_enabled()
@@ -387,7 +387,7 @@ def ser_vpay(p: VendorPayment) -> dict[str, Any]:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("purchases.view", write="purchases.create")])
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def payments(request: Request) -> Response:
@@ -420,7 +420,7 @@ def payments(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("purchases.view", write="purchases.create")])
 @handled(*ERRORS, conflict=STATE)
 def payment_detail(request: Request, pk: int) -> Response:
     _need_enabled()
@@ -462,7 +462,7 @@ def ser_vcn(n: VendorCreditNote, *, detail: bool = False) -> dict[str, Any]:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("purchases.view", write="purchases.create")])
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def credit_notes(request: Request) -> Response:
@@ -499,7 +499,7 @@ def credit_notes(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("purchases.view", write="purchases.create")])
 @handled(*ERRORS, conflict=STATE)
 def credit_note_detail(request: Request, pk: int) -> Response:
     _need_enabled()
@@ -519,7 +519,7 @@ def credit_note_detail(request: Request, pk: int) -> Response:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("reports.view")])
 @handled(*ERRORS)
 def statement(request: Request, pk: int) -> Response:
     """Vendor statement for a period (FR-V9), credit positive: what the farm owes."""

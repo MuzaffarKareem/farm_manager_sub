@@ -35,9 +35,12 @@ def test_sign_in_and_me(farm_a: Farm) -> None:
     assert login(client, A).status_code == 200
     me = client.get("/api/auth/me/", HTTP_HOST=A)
     assert me.status_code == 200
-    assert me.json() == {
+    body = me.json()
+    assert body.pop("permissions")  # the Owner holds every code (see tests/accounts)
+    assert body == {
         "farm_username": "bilal",
         "role": "owner",
+        "role_name": "Owner",
         "farm": "Farm A",
         "address": "",
         "phone": "",

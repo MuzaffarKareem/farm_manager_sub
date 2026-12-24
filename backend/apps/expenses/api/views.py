@@ -11,7 +11,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.api.permissions import IsFarmStaff
+from apps.accounts.api.permissions import HasPermission
 from apps.approvals import services as approvals
 from apps.approvals.models import Status
 from apps.core.api import approve_if_owner, body, handled, idempotent, parse_date
@@ -100,7 +100,7 @@ def _edit(request: Request, doc: Any, keys: dict[str, str]) -> None:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.view", write="masters.change")])
 @idempotent
 @handled(ExpenseError, approvals.ApprovalError)
 def heads(request: Request) -> Response:
@@ -120,7 +120,7 @@ def heads(request: Request) -> Response:
 
 
 @api_view(["POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.change")])
 @handled(ExpenseError, approvals.ApprovalError)
 def head_active(request: Request, pk: int, action: str) -> Response:
     if action not in ("activate", "deactivate"):
@@ -131,7 +131,7 @@ def head_active(request: Request, pk: int, action: str) -> Response:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("expenses.view")])
 @handled(ExpenseError)
 def totals(request: Request) -> Response:
     p = request.query_params
@@ -146,7 +146,7 @@ def totals(request: Request) -> Response:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("expenses.view", write="expenses.create")])
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def expenses(request: Request) -> Response:
@@ -171,7 +171,7 @@ def expenses(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("expenses.view", write="expenses.create")])
 @handled(*ERRORS, conflict=STATE)
 def expense_detail(request: Request, pk: int) -> Response:
     qs = Expense.objects.select_related("head", "financial_account", "paid_by_partner")
@@ -196,7 +196,7 @@ def expense_detail(request: Request, pk: int) -> Response:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("expenses.view", write="expenses.create")])
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def reimbursements(request: Request) -> Response:
@@ -220,7 +220,7 @@ def reimbursements(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("expenses.view", write="expenses.create")])
 @handled(*ERRORS, conflict=STATE)
 def reimbursement_detail(request: Request, pk: int) -> Response:
     qs = Reimbursement.objects.select_related("partner")
@@ -244,7 +244,7 @@ def reimbursement_detail(request: Request, pk: int) -> Response:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("expenses.view", write="expenses.create")])
 @idempotent
 @handled(*ERRORS, conflict=STATE)
 def money_in(request: Request) -> Response:
@@ -264,7 +264,7 @@ def money_in(request: Request) -> Response:
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("expenses.view", write="expenses.create")])
 @handled(*ERRORS, conflict=STATE)
 def money_in_detail(request: Request, pk: int) -> Response:
     qs = MoneyIn.objects.select_related("financial_account", "head")

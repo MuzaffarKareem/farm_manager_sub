@@ -9,7 +9,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.api.permissions import IsFarmStaff
+from apps.accounts.api.permissions import HasPermission
 from apps.cash import services
 from apps.cash.models import FinancialAccount
 from apps.cash.services import CashError
@@ -31,7 +31,7 @@ def _row(a: FinancialAccount) -> dict[str, Any]:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.view", write="masters.change")])
 @handled(CashError)
 def accounts(request: Request) -> Response:
     if request.method == "GET":
@@ -41,7 +41,7 @@ def accounts(request: Request) -> Response:
 
 
 @api_view(["POST"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("masters.change")])
 @handled(CashError)
 def set_active(request: Request, pk: int, action: str) -> Response:
     if action not in ("activate", "deactivate"):
@@ -61,7 +61,7 @@ def _opt_date(value: Any, what: str) -> datetime.date | None:
 
 
 @api_view(["GET"])
-@permission_classes([IsFarmStaff])
+@permission_classes([HasPermission("cash.view")])
 @handled(CashError)
 def statement(request: Request, pk: int) -> Response:
     """Money in and out of one account with a running balance (FR-K1)."""

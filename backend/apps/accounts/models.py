@@ -6,6 +6,7 @@ from typing import Any
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.db import models
 
+from apps.accounts.codes import OWNER_ONLY
 from apps.farms.models import FarmOwned
 
 
@@ -54,20 +55,67 @@ class Person(AbstractBaseUser):
         return self.is_superuser
 
 
+class Role(FarmOwned):
+    """A custom role built by the Owner from permission codes (FR-U-13). Owner and Admin are
+    built in and have no row here."""
+
+    name = models.CharField(max_length=60)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["farm", "name"], name="accounts_role_farm_name_uniq"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def codes(self) -> frozenset[str]:
+        return frozenset(self.permissions.values_list("code", flat=True))
+
+
+class RolePermission(FarmOwned):
+    """One ticked code of a custom role. The database refuses the Owner-only codes."""
+
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name="permissions")
+    code = models.CharField(max_length=60)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["farm", "role", "code"], name="accounts_roleperm_farm_role_code_uniq"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(code__in=OWNER_ONLY),
+                name="accounts_roleperm_never_owner_only",
+            ),
+        ]
+
+
 class Membership(FarmOwned):
     """A person in a farm: role and the farm username they type (FR-U-1, FR-U-2)."""
 
     class Role(models.TextChoices):
         OWNER = "owner", "Owner"
         ADMIN = "admin", "Admin"
+        CUSTOM = "custom", "Custom role"
 
     person = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="memberships")
     role = models.CharField(max_length=10, choices=Role.choices)
+    custom_role = models.ForeignKey(
+        "accounts.Role", null=True, blank=True, on_delete=models.PROTECT, related_name="members"
+    )
     farm_username = models.CharField(max_length=50)
     is_active = models.BooleanField(default=True)
 
     class Meta:
         constraints = [
+            # A custom role is set exactly when the role is "custom" (decision 1).
+            models.CheckConstraint(
+                condition=(models.Q(role="custom", custom_role__isnull=False))
+                | (~models.Q(role="custom") & models.Q(custom_role__isnull=True)),
+                name="membership_custom_role_iff_custom",
+            ),
             # Username is unique inside one farm only (FR-T14, FR-U-2).
             models.UniqueConstraint(
                 fields=["farm", "farm_username"], name="membership_farm_username_uniq"

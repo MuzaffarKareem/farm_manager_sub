@@ -40,6 +40,7 @@ def test_sign_in_and_me(farm_a: Farm) -> None:
     assert body.pop("features")["export"]  # what the plan includes (tests/subscriptions)
     banner = body["subscription"]["banner"]  # Django caches .json(): read before popping
     assert body.pop("subscription") == {"state": "trial", "banner": banner}
+    assert body.pop("must_change_password") is False
     assert banner.startswith("Trial: ")
     assert body == {
         "farm_username": "bilal",

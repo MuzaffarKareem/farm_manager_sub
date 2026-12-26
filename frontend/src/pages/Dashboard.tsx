@@ -73,11 +73,11 @@ export default function Dashboard() {
       {!d && !r.error && <p>Loading…</p>}
       {d && <>
         <p><small>{d.period.from} to {d.period.to}</small></p>
-        <div className="row">
+        <div className="tiles">
           {TILES.map((t) => (
-            <div className="card" key={t.key} style={{ flex: "1 1 180px" }} data-testid={`tile-${t.key}`}>
+            <div className="tile" key={t.key} data-testid={`tile-${t.key}`}>
               <small>{t.label}</small>
-              <div style={{ fontSize: "1.6rem" }}><strong>{money(d.tiles[t.key].value)}</strong></div>
+              <div style={{ fontSize: "1.75rem", lineHeight: 1.3 }}><strong>{money(d.tiles[t.key].value)}</strong></div>
               <Change tile={d.tiles[t.key]} good={t.good} />
             </div>
           ))}

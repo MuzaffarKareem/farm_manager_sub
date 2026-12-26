@@ -19,6 +19,8 @@ SIGNIN_MAX_FAILURES = env.int("SIGNIN_MAX_FAILURES", default=5)
 SIGNIN_WINDOW_MINUTES = env.int("SIGNIN_WINDOW_MINUTES", default=15)
 
 PLATFORM_HOSTS = env.list("PLATFORM_HOSTS", default=["platform.localhost"])
+# Farms live at <label>.<suffix> (SRS 19.4). The suffix is the operator's wildcard domain.
+FARM_DOMAIN_SUFFIX = env("FARM_DOMAIN_SUFFIX", default="localhost")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -45,10 +47,13 @@ INSTALLED_APPS = [
     "apps.reports",
     "apps.operator",
     "apps.subscriptions",
+    "apps.onboarding",
+    "apps.console",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.console.middleware.ServerErrorLogMiddleware",
     # Opens the one transaction per farm request and sets app.farm_id as its FIRST statement.
     "apps.farms.middleware.FarmMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

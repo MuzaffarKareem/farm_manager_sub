@@ -18,6 +18,16 @@ from .context import activated
 from .models import Farm, FarmDomain
 
 HEALTH_PATH = "/health/"
+# A person whose first password came from the operator may do only this until they change it.
+PASSWORD_FIRST_ALLOWED = frozenset(
+    {
+        "/api/auth/me/",
+        "/api/auth/change-password/",
+        "/api/auth/logout/",
+        "/api/auth/csrf/",
+        "/api/auth/farm/",
+    }
+)
 
 
 def _not_found() -> HttpResponse:
@@ -106,6 +116,12 @@ class FarmSessionMiddleware:
                 valid = bool(getattr(user, "is_platform", False))
             if not valid:
                 logout(request)
+            elif farm is not None and getattr(user, "must_change_password", False):
+                if request.path not in PASSWORD_FIRST_ALLOWED:
+                    return JsonResponse(
+                        {"detail": "Choose a new password first.", "must_change_password": True},
+                        status=403,
+                    )
         return self.get_response(request)
 
     def _support_request(self, request: HttpRequest, farm: Farm, user: object) -> HttpResponse:

@@ -1,0 +1,189 @@
+{
+  "accounts": [
+    [
+      "1010",
+      "Farm Cash"
+    ],
+    [
+      "1020",
+      "Bank"
+    ],
+    [
+      "1200",
+      "Accounts Receivable"
+    ],
+    [
+      "1300",
+      "Partner Custody"
+    ],
+    [
+      "2100",
+      "Accounts Payable"
+    ],
+    [
+      "2200",
+      "Partner Payable"
+    ],
+    [
+      "3100",
+      "Partner Profit / Drawings"
+    ],
+    [
+      "3200",
+      "Profit Allocation (clearing)"
+    ],
+    [
+      "3900",
+      "Opening Balance Equity"
+    ],
+    [
+      "4000",
+      "Sales"
+    ],
+    [
+      "4010",
+      "Feed Sales"
+    ],
+    [
+      "4100",
+      "Sales Returns"
+    ],
+    [
+      "4200",
+      "Sales Discounts"
+    ],
+    [
+      "4900",
+      "Other Income"
+    ],
+    [
+      "5000",
+      "Expenses (general)"
+    ],
+    [
+      "5010",
+      "Feed"
+    ],
+    [
+      "5020",
+      "Medicine & Vaccines"
+    ],
+    [
+      "5030",
+      "Labour & Salaries"
+    ],
+    [
+      "5040",
+      "Transport"
+    ],
+    [
+      "5050",
+      "Utilities"
+    ],
+    [
+      "5060",
+      "Repairs & Maintenance"
+    ],
+    [
+      "5800",
+      "Purchase Discounts"
+    ],
+    [
+      "5900",
+      "Cash Short / Over"
+    ]
+  ],
+  "financial_accounts": [
+    [
+      "Farm Cash",
+      "farm_cash"
+    ]
+  ],
+  "expense_heads": [
+    [
+      "Feed",
+      "5010"
+    ],
+    [
+      "Labour & Salaries",
+      "5030"
+    ],
+    [
+      "Medicine & Vaccines",
+      "5020"
+    ],
+    [
+      "Repairs & Maintenance",
+      "5060"
+    ],
+    [
+      "Transport",
+      "5040"
+    ],
+    [
+      "Utilities",
+      "5050"
+    ]
+  ],
+  "units": [
+    [
+      "bag",
+      "Bag",
+      null
+    ],
+    [
+      "box",
+      "Box",
+      360
+    ],
+    [
+      "egg",
+      "Egg",
+      1
+    ],
+    [
+      "tray",
+      "Tray",
+      30
+    ]
+  ],
+  "categories": [
+    "Eggs",
+    "Feed"
+  ],
+  "items": [
+    [
+      "Broken",
+      "Eggs",
+      "egg"
+    ],
+    [
+      "Dirty",
+      "Eggs",
+      "egg"
+    ],
+    [
+      "Feed Bags",
+      "Feed",
+      "feed"
+    ],
+    [
+      "L1",
+      "Eggs",
+      "egg"
+    ],
+    [
+      "L4",
+      "Eggs",
+      "egg"
+    ],
+    [
+      "Starter",
+      "Eggs",
+      "egg"
+    ]
+  ],
+  "walk_in_customers": [
+    "Walk-in customer"
+  ]
+}

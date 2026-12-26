@@ -1,0 +1,57 @@
+"""Platform tables of the operator's console (SRS 19.1). None holds a farm's business data."""
+
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import models
+
+
+class Announcement(models.Model):
+    """A line shown to all farms or to one (M9f shows it). Ended, never edited."""
+
+    text = models.CharField(max_length=300)
+    farm = models.ForeignKey(
+        "farms.Farm", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return self.text[:40]
+
+
+class PlatformSignInFailure(models.Model):
+    """A refused operator sign-in, for the short lock (same rule as a farm: SRS 17)."""
+
+    login_name = models.CharField(max_length=64, blank=True)
+    address = models.CharField(max_length=45, blank=True)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["login_name", "-at"], name="opfail_name_idx"),
+            models.Index(fields=["address", "-at"], name="opfail_addr_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.login_name} from {self.address}"
+
+
+class ServerError(models.Model):
+    """One row per server error (5xx): time, route and status only, never a request body. It
+    feeds the console's health count until monitoring arrives (M10)."""
+
+    at = models.DateTimeField(auto_now_add=True)
+    route = models.CharField(max_length=120)
+    status = models.PositiveSmallIntegerField()
+
+    class Meta:
+        indexes = [models.Index(fields=["-at"], name="servererror_at_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.status} {self.route}"

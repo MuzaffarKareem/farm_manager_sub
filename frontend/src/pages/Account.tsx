@@ -4,7 +4,7 @@ import { ApiError, api } from "../api";
 const fail = (e: unknown) => (e instanceof ApiError ? e.message : "Could not save.");
 
 /** Self-service password change (FR-U-6). Other sessions of this person end by themselves. */
-export function ChangePassword() {
+export function ChangePassword({ onDone }: { onDone?: () => void } = {}) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
@@ -16,6 +16,7 @@ export function ChangePassword() {
     try {
       await api("POST", "/api/auth/change-password/", { current_password: current, new_password: next });
       setError(null); setDone(true); setCurrent(""); setNext(""); setAgain("");
+      onDone?.();
     } catch (e) { setError(fail(e)); setDone(false); }
   }
   return (

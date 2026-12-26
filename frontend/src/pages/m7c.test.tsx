@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
-import { Shell } from "../App";
+import { Gate, Shell } from "../App";
 import type { Me } from "../api";
 import { ChangePassword, JoinAnotherFarm } from "./Account";
 import AuditLog from "./AuditLog";
@@ -182,4 +182,24 @@ test("the Owner sees the plan, people and invoices, and can cancel after confirm
   await userEvent.click(screen.getByRole("button", { name: "Cancel subscription" }));
   await waitFor(() => expect(sent.some((s) => s.url === "/api/subscription/cancel/")).toBe(true));
   expect(JSON.parse(sent.find((s) => s.url === "/api/subscription/cancel/")!.body!)).toEqual({ confirm: true });
+});
+
+test("a first password made by the operator must be replaced before anything else", async () => {
+  const sent: Sent[] = [];
+  let changed = false;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    sent.push({ url, method: init?.method ?? "GET", body: init?.body as string | undefined });
+    if (url === "/api/auth/me/") return new Response(JSON.stringify({ ...owner, must_change_password: !changed }), { status: 200 });
+    if (url === "/api/auth/change-password/") { changed = true; return new Response("{}", { status: 200 }); }
+    return new Response("{}", { status: 200 });
+  }));
+  wrap(<Gate />);
+  expect(await screen.findByText(/choose your own before you start/)).toBeInTheDocument();
+  expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("Current password"), "first-password-1");
+  await userEvent.type(screen.getByLabelText(/^New password \(/), "my-own-password-9");
+  await userEvent.type(screen.getByLabelText("New password again"), "my-own-password-9");
+  await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+  await waitFor(() => expect(screen.queryByText(/choose your own before you start/)).not.toBeInTheDocument());
+  expect(screen.getByRole("navigation", { name: "Main menu" })).toBeInTheDocument();
 });

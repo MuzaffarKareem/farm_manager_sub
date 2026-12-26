@@ -26,6 +26,7 @@ PLATFORM_TABLES_WITH_FARM_ID: list[str] = [
     "accounts_personfarm",
     "accounts_supportaccessgrant",
     "subscriptions_subscription",
+    "console_announcement",
     "subscriptions_farmusage",
     "subscriptions_platformauditevent",
     "subscriptions_subscriptioninvoice",

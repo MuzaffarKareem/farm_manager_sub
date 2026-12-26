@@ -82,6 +82,21 @@ def _membership(pk: Any) -> Membership:
         raise UserError("That person was not found") from exc
 
 
+def clean_username(raw: Any) -> str:
+    """The farm username rule, for code outside this module (provisioning)."""
+    username = str(raw or "").strip().lower()
+    if not _USERNAME.match(username):
+        raise UserError(
+            "Username: 3 to 50 letters, numbers, dots, dashes or underscores, starting with a "
+            "letter or number"
+        )
+    return username
+
+
+def check_new_password(password: Any, username: str, display_name: str = "") -> str:
+    return _check_password(password, username, display_name)
+
+
 def _check_password(password: Any, username: str, display_name: str = "") -> str:
     if not isinstance(password, str) or not password:
         raise UserError("Enter a password")
@@ -525,5 +540,6 @@ def change_own_password(*, person: Any, current: Any, new: Any) -> None:
     if secret == current:
         raise UserError("Choose a different password")
     person.set_password(secret)
-    person.save(update_fields=["password"])
+    person.must_change_password = False
+    person.save(update_fields=["password", "must_change_password"])
     audit.record(person, "user.change_password", "Membership", membership.pk if membership else "")

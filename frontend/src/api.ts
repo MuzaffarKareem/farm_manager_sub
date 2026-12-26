@@ -76,6 +76,8 @@ export interface Me {
   role_name?: string;
   /** Permission codes of the signed-in person. The menu follows them; the server is the guard. */
   permissions?: string[];
+  /** True until the Owner replaces the first password the operator made. */
+  must_change_password?: boolean;
   /** The line every screen shows about the subscription (null state: none; banner null: nothing). */
   subscription?: { state: string | null; banner: string | null };
   /** What the farm's plan includes (purchases, custom_roles, ...). The server refuses the rest. */

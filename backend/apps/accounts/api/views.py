@@ -123,6 +123,7 @@ def me(request: Request) -> Response:
             "phone": profile.phone if profile else "",
             # What the plan includes, so screens can hide what would only be refused.
             "features": {k: v != "off" for k, v in features_of(farm_id).items()},
+            "must_change_password": bool(request.user.must_change_password),  # type: ignore[union-attr]
             # The banner every screen shows (SRS 18.2); the Owner's page has the detail.
             "subscription": _banner(farm_id, membership.role),
         }

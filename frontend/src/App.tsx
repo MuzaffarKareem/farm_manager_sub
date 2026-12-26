@@ -82,6 +82,7 @@ function useTheme() {
 
 export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   const [theme, toggle] = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
   const readOnly = me.subscription?.state === "suspended" || me.subscription?.state === "cancelled";
   const farms = useQuery({ queryKey: ["my-farms"], queryFn: () => get<FarmLink[]>("/api/auth/farms/") });
   useEffect(() => { document.title = me.farm; }, [me.farm]);
@@ -97,7 +98,10 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           {me.subscription.banner}
         </p>
       )}
-      <nav aria-label="Main menu">
+      <button type="button" className="menu-toggle" aria-expanded={menuOpen} aria-controls="main-nav" onClick={() => setMenuOpen(!menuOpen)}>
+        <span>{me.farm}</span><span aria-hidden="true">{menuOpen ? "✕" : "☰"}</span><span className="sr-only">{menuOpen ? "Close navigation" : "Open navigation"}</span>
+      </button>
+      <nav id="main-nav" aria-label="Main menu" className={menuOpen ? "open" : ""} onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
         <h2 className="farm">{me.farm}</h2>
         {(farms.data?.length ?? 0) > 1 && (
           <p aria-label="Your farms">
@@ -165,7 +169,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
   );
 }
 
-function Gate() {
+export function Gate() {
   const qc = useQueryClient();
   const { data: me, isLoading, error } = useQuery({
     queryKey: ["me"], queryFn: () => get<Me>("/api/auth/me/"), retry: false,
@@ -173,6 +177,16 @@ function Gate() {
   if (isLoading) return <p>Loading…</p>;
   if (error instanceof ApiError && error.status === 0) return <p role="alert">{error.message}</p>;
   if (!me) return <LoginPage onSignedIn={() => qc.invalidateQueries({ queryKey: ["me"] })} />;
+  if (me.must_change_password) {
+    return (
+      <main className="content">
+        <h1>{me.farm}</h1>
+        <p role="status">Welcome. Your first password was made for you, so please choose your own before you start.</p>
+        <ChangePassword onDone={() => qc.invalidateQueries({ queryKey: ["me"] })} />
+        <button className="secondary" onClick={async () => { await signOut(); qc.clear(); qc.invalidateQueries({ queryKey: ["me"] }); }}>Sign out</button>
+      </main>
+    );
+  }
   return <Shell me={me} onSignedOut={() => { qc.clear(); qc.invalidateQueries({ queryKey: ["me"] }); }} />;
 }
 

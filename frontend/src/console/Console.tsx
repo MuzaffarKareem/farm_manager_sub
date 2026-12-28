@@ -45,7 +45,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
     }
   }
   return (
-    <main>
+    <main className="auth">
       <h1>Platform console</h1>
       <form onSubmit={submit} aria-label="Operator sign in">
         <label>Login name<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" /></label>

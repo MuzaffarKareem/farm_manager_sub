@@ -55,7 +55,7 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   const onKey = (e: KeyboardEvent) => setCapsLock(e.getModifierState("CapsLock"));
 
   return (
-    <main>
+    <main className="auth">
       <h1>{logo && <img className="brand-logo" src={logo} alt="" />}{farmName}</h1>
       {joining ? (
         <form onSubmit={join} aria-label="Join with an invitation">
@@ -79,7 +79,7 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
             <input value={otp} onChange={(e) => setOtp(e.target.value)} autoComplete="one-time-code" inputMode="numeric" autoFocus />
           </label>
         )}
-        <label><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep me signed in</label>
+        <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep me signed in</label>
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         <button type="submit">Sign in</button>

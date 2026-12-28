@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-dom";
 import { ApiError, FarmLink, Me, can, farmUrl, get, signOut, hasFeature } from "./api";
 import ApprovalQueue from "./pages/ApprovalQueue";
@@ -79,6 +79,16 @@ export const MENU: MenuItem[] = [
   { to: "/roles", label: "Roles", code: "users.view" },
 ];
 
+/** Menu headings: purely visual, so the links keep their order and names. */
+const GROUP: Record<string, string> = {
+  "/dashboard": "Overview", "/approvals": "Overview",
+  "/invoices/new": "Sales", "/invoices": "Sales", "/payments": "Sales", "/customers": "Sales", "/returns": "Sales",
+  "/bills/new": "Purchases", "/bills": "Purchases", "/vendor-payments": "Purchases", "/credit-notes": "Purchases",
+  "/vendors": "Purchases", "/purchase-items": "Purchases",
+  "/cash": "Money", "/expenses": "Money", "/money-in": "Money", "/partners": "Money", "/profit": "Money",
+  "/reports": "Records", "/audit": "Records",
+};
+
 function useTheme() {
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") ?? "light");
   useEffect(() => {
@@ -111,25 +121,35 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
         <span>{me.farm}</span><span aria-hidden="true">{menuOpen ? "✕" : "☰"}</span><span className="sr-only">{menuOpen ? "Close navigation" : "Open navigation"}</span>
       </button>
       <nav id="main-nav" aria-label="Main menu" className={menuOpen ? "open" : ""} onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
-        <h2 className="farm"><BrandLogo />{me.farm}</h2>
+        <h2 className="farm"><BrandLogo /><span className="farm-mark" aria-hidden="true">{me.farm.trim().charAt(0).toUpperCase()}</span>{me.farm}</h2>
         {(farms.data?.length ?? 0) > 1 && (
           <p aria-label="Your farms">
             {farms.data!.filter((f) => !f.current).map((f) => <a key={f.id} href={farmUrl(f.host)}>Switch to {f.name}</a>)}
           </p>
         )}
-        {MENU.filter((m) => can(me, m.code) && (!m.feature || hasFeature(me, m.feature))).map((m) => (
-          readOnly && m.to.endsWith("/new")
-            ? <span key={m.to} className="disabled" aria-disabled="true" title="This farm is read-only">{m.label}</span>
-            : <NavLink key={m.to} to={m.to} end={m.to === "/invoices" || m.to === "/partners" || m.to === "/bills"}>{m.label}</NavLink>
-        ))}
-        <span style={{ flex: 1 }} />
-        <NavLink to="/password">Change my password</NavLink>
-        <NavLink to="/two-step">Two-step sign-in</NavLink>
-        <NavLink to="/join-farm">Join another farm</NavLink>
-        <button className="secondary" onClick={toggle}>{theme === "light" ? "Dark mode" : "Light mode"}</button>
-        <button className="secondary" onClick={async () => { await signOut(); onSignedOut(); }}>
-          Sign out ({me.farm_username})
-        </button>
+        {MENU.filter((m) => can(me, m.code) && (!m.feature || hasFeature(me, m.feature))).map((m, i, all) => {
+          const group = GROUP[m.to] ?? "Farm settings";
+          const heading = i === 0 || group !== (GROUP[all[i - 1].to] ?? "Farm settings")
+            ? <span key={`g-${m.to}`} className="nav-group" aria-hidden="true">{group}</span> : null;
+          return (
+            <Fragment key={m.to}>
+              {heading}
+              {readOnly && m.to.endsWith("/new")
+                ? <span className="disabled" aria-disabled="true" title="This farm is read-only">{m.label}</span>
+                : <NavLink to={m.to} end={m.to === "/invoices" || m.to === "/partners" || m.to === "/bills"}>{m.label}</NavLink>}
+            </Fragment>
+          );
+        })}
+        <div className="nav-foot">
+          <span className="nav-group" aria-hidden="true">Your account</span>
+          <NavLink to="/password">Change my password</NavLink>
+          <NavLink to="/two-step">Two-step sign-in</NavLink>
+          <NavLink to="/join-farm">Join another farm</NavLink>
+          <button className="secondary" onClick={toggle}>{theme === "light" ? "Dark mode" : "Light mode"}</button>
+          <button className="secondary" onClick={async () => { await signOut(); onSignedOut(); }}>
+            Sign out ({me.farm_username})
+          </button>
+        </div>
       </nav>
       <main className="content">
         <Routes>

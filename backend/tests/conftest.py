@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import secrets
 from collections.abc import Iterator
+from typing import Any
 
 import psycopg
 import pytest
@@ -154,3 +155,13 @@ def generous_plans(monkeypatch: pytest.MonkeyPatch) -> None:
         PlanFeature.objects.filter(plan__code="trial", key="custom_roles").update(value="on")
 
     monkeypatch.setattr(subscriptions, "ensure_default_plans", generous)
+
+
+@pytest.fixture(autouse=True)
+def dynamic_allowed_hosts(settings: Any) -> None:
+    """Django's test setup replaces ALLOWED_HOSTS with a plain list; put the real class back so
+    approved own domains behave in tests as they do in production."""
+    from apps.farms.hosts import DynamicAllowedHosts, forget
+
+    settings.ALLOWED_HOSTS = DynamicAllowedHosts(list(settings.ALLOWED_HOSTS))
+    forget()

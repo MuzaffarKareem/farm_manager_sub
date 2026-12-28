@@ -4,6 +4,7 @@ import { ApiError, api, get } from "../api";
 import Announcements from "./Announcements";
 import Audit from "./Audit";
 import Billing from "./Billing";
+import Domains from "./Domains";
 import Farms from "./Farms";
 import Health from "./Health";
 import Plans from "./Plans";
@@ -15,6 +16,7 @@ const TABS: [string, string, () => ReactNode][] = [
   ["farms", "Farms", () => <Farms />],
   ["billing", "Billing", () => <Billing />],
   ["plans", "Plans", () => <Plans />],
+  ["domains", "Own domains", () => <Domains />],
   ["support", "Support requests", () => <Support />],
   ["announcements", "Announcements", () => <Announcements />],
   ["audit", "Platform log", () => <Audit />],

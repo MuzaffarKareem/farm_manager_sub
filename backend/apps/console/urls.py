@@ -20,6 +20,8 @@ urlpatterns = [
     path("payments/<int:pk>/reverse/", api.payment_reverse),
     path("support/", api.support),
     path("support-token/", support_token, name="support-token"),
+    path("domains/", api.domain_requests),
+    path("domains/<int:pk>/<str:action>/", api.domain_decide),
     path("announcements/", api.announcements),
     path("announcements/<int:pk>/end/", api.announcement_end),
     path("audit/", api.audit),

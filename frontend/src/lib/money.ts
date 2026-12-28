@@ -1,3 +1,4 @@
+import { currencyLabel } from "./brand";
 // Display-only mirror of the server's line pricing (the server is the authority).
 // Box rate x (Boxes + Trays/12 + Eggs/360), rounded half-up once, from integer eggs.
 export const EGGS_PER_TRAY = 30;
@@ -36,6 +37,11 @@ export function feedLineCents(rate: string, bags: string): number | null {
 
 export function money(text: string | number | null | undefined): string {
   if (text === null || text === undefined || text === "") return "";
+  const label = currencyLabel();
+  return (label ? `${label} ` : "") + plain(text);
+}
+
+function plain(text: string | number): string {
   const raw = typeof text === "number" ? text : Number(text);
   const n = raw === 0 ? 0 : raw; // never "-0.00"
   return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

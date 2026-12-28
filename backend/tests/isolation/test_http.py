@@ -41,6 +41,9 @@ def test_sign_in_and_me(farm_a: Farm) -> None:
     banner = body["subscription"]["banner"]  # Django caches .json(): read before popping
     assert body.pop("subscription") == {"state": "trial", "banner": banner}
     assert body.pop("must_change_password") is False
+    assert body.pop("branding")["name"] == "Farm A"
+    assert body.pop("currency_label") == ""
+    assert body.pop("announcements") == []
     assert banner.startswith("Trial: ")
     assert body == {
         "farm_username": "bilal",

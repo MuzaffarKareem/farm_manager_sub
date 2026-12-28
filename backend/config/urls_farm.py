@@ -3,6 +3,7 @@
 from django.urls import include, path
 
 from apps.audit.api import audit_log
+from apps.farms import branding_api
 from apps.operator.views import health
 
 urlpatterns = [
@@ -11,6 +12,8 @@ urlpatterns = [
     path("api/support/", include("apps.accounts.api.support_urls")),
     path("api/subscription/", include("apps.subscriptions.urls")),
     path("api/audit/", audit_log, name="audit-log"),
+    path("api/onboarding/", include("apps.onboarding.urls")),
+    path("api/branding/", branding_api.branding, name="branding"),
     path("api/users/", include("apps.accounts.api.users_urls")),
     path("api/invitations/", include("apps.accounts.api.invitations_urls")),
     path("api/roles/", include("apps.accounts.api.roles_urls")),

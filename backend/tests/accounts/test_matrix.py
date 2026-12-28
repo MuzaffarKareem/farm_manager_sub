@@ -32,6 +32,13 @@ UNGUARDED = ("health/", "api/auth/")  # public or session routes, tested with si
 # route -> (code for reading, code for any other method or None for read-only routes)
 EXPECTED: dict[str, tuple[str, str | None]] = {
     "api/approvals/<str:doc_type>/<int:pk>/<str:action>/": ("approvals.decide", None),
+    "api/branding/": ("settings.branding", None),
+    "api/onboarding/checklist/": ("users.manage", None),
+    "api/onboarding/checklist/skip/": ("users.manage", None),
+    "api/onboarding/domain/": ("settings.branding", None),
+    "api/onboarding/import/check/": ("masters.view", None),
+    "api/onboarding/import/": ("masters.view", "masters.change"),
+    "api/onboarding/import/samples/": ("masters.view", None),
     "api/ledger/accounts/": ("ledger.view", None),
     "api/ledger/trial-balance/": ("ledger.view", None),
     # lists: customers, vendors, purchase items, items, categories, expense heads, accounts

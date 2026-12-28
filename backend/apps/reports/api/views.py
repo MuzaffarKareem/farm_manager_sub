@@ -13,6 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.accounts.api.permissions import HasPermission
+from apps.farms.branding import brand_name
 from apps.reports import accounts, aging, carryover, day, money, month, sales
 from apps.reports import dashboard as dash
 from apps.reports.csvout import to_csv
@@ -76,7 +77,7 @@ def respond(request: Request, build: Callable[[Any], Report]) -> Response | Http
         return to_csv(report)
     if fmt != "json":
         return Response({"detail": "as must be json or csv"}, status=400)
-    return Response(serialize(report, farm.name, today))
+    return Response(serialize(report, brand_name(farm), today))
 
 
 def _ranged(fn: Callable[[Any], Report]) -> Callable[[Request], Response | HttpResponse]:

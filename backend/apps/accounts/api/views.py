@@ -14,7 +14,10 @@ from apps.accounts import lockout, services
 from apps.accounts.api.permissions import codes_of
 from apps.accounts.features import features_of
 from apps.accounts.models import Membership, PersonFarm
+from apps.console.announcements import live_for as live_announcements
 from apps.core.api import body, handled
+from apps.core.clientaddr import client_address
+from apps.farms.branding import branding_of
 from apps.farms.models import FarmDomain
 from apps.subscriptions.guards import may_sign_in, sign_in_message
 from apps.subscriptions.services import current_state as subscription_state
@@ -26,8 +29,8 @@ BAD_LOGIN = {"detail": "Wrong username or password."}
 
 def _address(request: Any) -> str:
     """The caller's address as the web server sees it. Behind a proxy the proxy must pass the
-    real address on as REMOTE_ADDR (not a header a caller can write)."""
-    return str(request.META.get("REMOTE_ADDR", ""))[:45]
+    real address on as REMOTE_ADDR, or set TRUSTED_PROXY_COUNT (apps/core/clientaddr.py)."""
+    return client_address(request)
 
 
 @api_view(["GET"])
@@ -90,7 +93,9 @@ def me(request: Request) -> Response:
                 "role": "support",
                 "role_name": "Support",
                 "permissions": sorted(codes_of(request)),
-                "farm": request._request.farm.name,  # type: ignore[attr-defined]
+                "farm": branding_of(request._request.farm)["name"],  # type: ignore[attr-defined]
+                "branding": branding_of(request._request.farm),  # type: ignore[attr-defined]
+                "currency_label": request._request.farm.currency_label,  # type: ignore[attr-defined]
                 "address": "",
                 "phone": "",
                 "features": {
@@ -110,7 +115,8 @@ def me(request: Request) -> Response:
         return Response({"detail": "Sign in again."}, status=status.HTTP_403_FORBIDDEN)
     custom = membership.custom_role
     role_name = custom.name if custom else membership.get_role_display()
-    profile = FarmProfile.objects.first()  # what documents print under the farm name
+    profile = FarmProfile.objects.defer("logo").first()  # what documents print under the name
+    brand = branding_of(request._request.farm)  # type: ignore[attr-defined]
     return Response(
         {
             "farm_username": membership.farm_username,
@@ -118,12 +124,15 @@ def me(request: Request) -> Response:
             "role_name": role_name,
             # Comfort for the menu only (FR-U-15): the server guards every route.
             "permissions": sorted(codes_of(request)),
-            "farm": request._request.farm.name,  # type: ignore[attr-defined]
+            "farm": brand["name"],
+            "branding": brand,
+            "currency_label": brand["currency_label"],
             "address": profile.address if profile else "",
             "phone": profile.phone if profile else "",
             # What the plan includes, so screens can hide what would only be refused.
             "features": {k: v != "off" for k, v in features_of(farm_id).items()},
             "must_change_password": bool(request.user.must_change_password),  # type: ignore[union-attr]
+            "announcements": live_announcements(farm_id),
             # The banner every screen shows (SRS 18.2); the Owner's page has the detail.
             "subscription": _banner(farm_id, membership.role),
         }
@@ -141,7 +150,16 @@ def _banner(farm_id: int, role: str) -> dict[str, Any]:
 def farm_info(request: Request) -> Response:
     """What the sign-in page shows: only THIS farm's own name (FR-BR1)."""
     farm = request._request.farm  # type: ignore[attr-defined]
-    return Response({"name": farm.name, "currency_label": farm.currency_label})
+    info = branding_of(farm)
+    return Response(
+        {
+            "name": info["name"],
+            "currency_label": farm.currency_label,
+            "palette": info["palette"],
+            "tokens": info["tokens"],
+            "logo": info["logo"],
+        }
+    )
 
 
 @api_view(["POST"])

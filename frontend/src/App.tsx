@@ -17,6 +17,10 @@ import Customers from "./pages/Customers";
 import InvoiceDetail from "./pages/InvoiceDetail";
 import InvoiceEdit from "./pages/InvoiceEdit";
 import InvoiceForm from "./pages/InvoiceForm";
+import { BrandLogo, applyBranding } from "./lib/brand";
+import Branding from "./pages/Branding";
+import GoLive from "./pages/GoLive";
+import ImportLists from "./pages/ImportLists";
 import Invoices from "./pages/Invoices";
 import LoginPage from "./pages/LoginPage";
 import PaymentReceipt from "./pages/PaymentReceipt";
@@ -66,6 +70,9 @@ export const MENU: MenuItem[] = [
   { to: "/reports", label: "Reports", code: "reports.view" },
   { to: "/audit", label: "Audit log", code: "audit.view" },
   { to: "/users", label: "People", code: "users.view" },
+  { to: "/go-live", label: "Set-up checklist", code: "users.manage" },
+  { to: "/import", label: "Import lists", code: "masters.change" },
+  { to: "/branding", label: "Name, logo & colours", code: "settings.branding" },
   { to: "/subscription", label: "Subscription", code: "subscription.manage" },
   { to: "/support", label: "Support access", code: "users.manage" },
   { to: "/roles", label: "Roles", code: "users.view" },
@@ -98,11 +105,12 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           {me.subscription.banner}
         </p>
       )}
+      {me.announcements?.map((a) => <p key={a.id} role="status" className="banner">{a.text}</p>)}
       <button type="button" className="menu-toggle" aria-expanded={menuOpen} aria-controls="main-nav" onClick={() => setMenuOpen(!menuOpen)}>
         <span>{me.farm}</span><span aria-hidden="true">{menuOpen ? "✕" : "☰"}</span><span className="sr-only">{menuOpen ? "Close navigation" : "Open navigation"}</span>
       </button>
       <nav id="main-nav" aria-label="Main menu" className={menuOpen ? "open" : ""} onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
-        <h2 className="farm">{me.farm}</h2>
+        <h2 className="farm"><BrandLogo />{me.farm}</h2>
         {(farms.data?.length ?? 0) > 1 && (
           <p aria-label="Your farms">
             {farms.data!.filter((f) => !f.current).map((f) => <a key={f.id} href={farmUrl(f.host)}>Switch to {f.name}</a>)}
@@ -125,6 +133,9 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/branding" element={<Branding me={me} />} />
+          <Route path="/go-live" element={<GoLive />} />
+          <Route path="/import" element={<ImportLists />} />
           <Route path="/approvals" element={<ApprovalQueue me={me} />} />
           <Route path="/customers" element={<Customers />} />
           <Route path="/customers/:id/statement" element={<CustomerStatement me={me} />} />
@@ -174,13 +185,14 @@ export function Gate() {
   const { data: me, isLoading, error } = useQuery({
     queryKey: ["me"], queryFn: () => get<Me>("/api/auth/me/"), retry: false,
   });
+  if (me?.branding) applyBranding(me.branding);
   if (isLoading) return <p>Loading…</p>;
   if (error instanceof ApiError && error.status === 0) return <p role="alert">{error.message}</p>;
   if (!me) return <LoginPage onSignedIn={() => qc.invalidateQueries({ queryKey: ["me"] })} />;
   if (me.must_change_password) {
     return (
       <main className="content">
-        <h1>{me.farm}</h1>
+        <h1><BrandLogo />{me.farm}</h1>
         <p role="status">Welcome. Your first password was made for you, so please choose your own before you start.</p>
         <ChangePassword onDone={() => qc.invalidateQueries({ queryKey: ["me"] })} />
         <button className="secondary" onClick={async () => { await signOut(); qc.clear(); qc.invalidateQueries({ queryKey: ["me"] }); }}>Sign out</button>

@@ -1,3 +1,4 @@
+import type { Branding } from "./lib/brand";
 function csrfToken(): string {
   return document.cookie.split("; ").find((c) => c.startsWith("csrftoken="))?.split("=")[1] ?? "";
 }
@@ -64,7 +65,7 @@ export function hasFeature(me: Me, key: string): boolean {
   return me.features?.[key] !== false;
 }
 
-export async function getFarm(): Promise<{ name: string; currency_label: string }> {
+export async function getFarm(): Promise<{ name: string; currency_label: string; palette?: string; tokens?: Branding["tokens"]; logo?: string | null }> {
   const r = await fetch("/api/auth/farm/");
   if (!r.ok) throw new Error("farm");
   return r.json();
@@ -76,6 +77,11 @@ export interface Me {
   role_name?: string;
   /** Permission codes of the signed-in person. The menu follows them; the server is the guard. */
   permissions?: string[];
+  /** Lines from the operator for this farm's screens (plain text). */
+  announcements?: { id: number; text: string }[];
+  /** The farm's own look: name, palette, logo, currency label. */
+  branding?: Branding;
+  currency_label?: string;
   /** True until the Owner replaces the first password the operator made. */
   must_change_password?: boolean;
   /** The line every screen shows about the subscription (null state: none; banner null: nothing). */

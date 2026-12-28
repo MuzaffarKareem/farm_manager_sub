@@ -1,3 +1,4 @@
+import { BrandLogo } from "../lib/brand";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
@@ -17,7 +18,7 @@ export function StatementView({ url, title, me }: { url: string; title: string; 
   const s = useQuery({ queryKey: ["statement", url, from, to], queryFn: () => get<Data>(`${url}${sep}${q}`) });
   return (
     <section className="sheet">
-      <h1>{me.farm}</h1>
+      <h1><BrandLogo />{me.farm}</h1>
       <h2>{title}{s.data?.account ? `: ${s.data.account.name}` : s.data?.partner ? `: ${s.data.partner.name}` : s.data?.vendor ? `: ${s.data.vendor.name}` : ""}</h2>
       <div className="row no-print">
         <label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>

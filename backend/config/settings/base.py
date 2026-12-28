@@ -3,6 +3,8 @@ from pathlib import Path
 import environ
 import psycopg
 
+from apps.farms.hosts import DynamicAllowedHosts
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 env = environ.Env()
@@ -12,7 +14,12 @@ SECRET_KEY = env("DJANGO_SECRET_KEY", default="insecure-dev-key-change-me")
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
 
 # Farm addresses are subdomains of these suffixes; the platform console has its own host(s).
-ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[".localhost", "testserver"])
+# Fixed entries plus every farm address in the database (own domains work without a restart).
+ALLOWED_HOSTS = DynamicAllowedHosts(
+    env.list("DJANGO_ALLOWED_HOSTS", default=[".localhost", "testserver"])
+)
+# Number of reverse proxies we run in front of the app (0 = none). See apps/core/clientaddr.py.
+TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=0)
 # Sign-in lock (FR-U-10): this many refusals inside the window lock that farm username, and that
 # address, for as long as the count stays at the limit. Numbers are settings, not code.
 SIGNIN_MAX_FAILURES = env.int("SIGNIN_MAX_FAILURES", default=5)

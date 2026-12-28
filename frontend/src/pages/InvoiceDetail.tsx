@@ -1,3 +1,4 @@
+import { BrandLogo } from "../lib/brand";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { Me, get } from "../api";
@@ -19,7 +20,7 @@ export default function InvoiceDetail({ me }: { me: Me }) {
   if (!d) return <p>Loading…</p>;
   return (
     <section className="sheet">
-      <h1>{me.farm}</h1>
+      <h1><BrandLogo />{me.farm}</h1>
       <p>{me.address} {me.phone}</p>
       <h2>Invoice {d.number}</h2>
       <p>{d.doc_date} · {d.customer} · <span className="badge">{d.status}</span></p>

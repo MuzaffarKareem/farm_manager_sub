@@ -1,3 +1,4 @@
+import { BrandLogo } from "../lib/brand";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -162,7 +163,7 @@ export default function ReportPage({ me }: { me?: Me }) {
         <a className="button" href={`/api/reports/${key}/?${q}&as=csv`} download>Download CSV</a>
         <button onClick={() => window.print()}>Print</button>
       </div>
-      <h1>{r.data?.farm ?? ""}</h1>
+      <h1><BrandLogo />{r.data?.farm ?? ""}</h1>
       <h2>{r.data?.title ?? def.title}</h2>
       {r.data?.period && <p>Period: {r.data.period.from} to {r.data.period.to}</p>}
       {r.data?.as_of && <p>{mode === "day" ? "Day" : "As of"}: {r.data.as_of}</p>}

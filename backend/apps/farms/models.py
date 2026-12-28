@@ -4,6 +4,7 @@ from typing import Any
 
 from django.db import models
 
+from . import hosts
 from .context import NoFarmSet, get_farm_id, require_farm_id
 
 
@@ -37,6 +38,12 @@ class FarmDomain(models.Model):
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.host = self.host.lower()
         super().save(*args, **kwargs)
+        hosts.forget()
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        result = super().delete(*args, **kwargs)
+        hosts.forget()
+        return result
 
 
 class ScopedManager(models.Manager[Any]):
@@ -72,10 +79,20 @@ class FarmOwned(models.Model):
 
 
 class FarmProfile(FarmOwned):
-    """What a farm prints on its documents. Logo and palettes arrive in M9."""
+    """What a farm prints on its documents and how its screens look (SRS 19.3)."""
 
     address = models.CharField(max_length=255, blank=True)
     phone = models.CharField(max_length=40, blank=True)
+    # Empty means "use the farm's name". The Owner may print a different trading name.
+    display_name = models.CharField(max_length=120, blank=True)
+    # One of apps.farms.branding.PALETTES; never a free colour (FR-BR1).
+    palette = models.CharField(max_length=20, default="green")
+    # PNG or JPEG, at most 200 KB, kept in the database so a backup holds it (D-decision M9).
+    logo = models.BinaryField(null=True, blank=True)
+    logo_type = models.CharField(max_length=10, blank=True)
+    logo_version = models.PositiveIntegerField(default=0)
+    # Go-live checklist steps the Owner marked "not needed here" (FR-O3): keys such as "partners".
+    golive_skipped = models.JSONField(default=list, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["farm"], name="farms_profile_one_per_farm")]

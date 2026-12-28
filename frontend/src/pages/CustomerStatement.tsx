@@ -1,3 +1,4 @@
+import { BrandLogo } from "../lib/brand";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
@@ -24,7 +25,7 @@ export default function CustomerStatement({ me }: { me: Me }) {
   });
   return (
     <section className="sheet">
-      <h1>{me.farm}</h1>
+      <h1><BrandLogo />{me.farm}</h1>
       <p>{me.address} {me.phone}</p>
       <h2>Statement: {s.data?.customer.name}</h2>
       <div className="row no-print">

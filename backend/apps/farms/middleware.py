@@ -26,6 +26,7 @@ PASSWORD_FIRST_ALLOWED = frozenset(
         "/api/auth/logout/",
         "/api/auth/csrf/",
         "/api/auth/farm/",
+        "/api/auth/logo/",
     }
 )
 

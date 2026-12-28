@@ -36,8 +36,8 @@ from apps.subscriptions.models import (
     SubscriptionPayment,
 )
 
-from . import lockout
-from .models import Announcement, ServerError
+from . import domains, lockout
+from .models import Announcement, DomainRequest, ServerError
 
 BAD_LOGIN = {"detail": "Wrong login name or password."}
 _DUMMY = Person()
@@ -52,7 +52,7 @@ class IsOperator(BasePermission):
 
 
 OPERATOR = [IsOperator]
-ERRORS = (s.SubscriptionError, ProvisionError)
+ERRORS = (s.SubscriptionError, ProvisionError, domains.DomainError)
 
 
 def _address(request: Any) -> str:
@@ -509,6 +509,38 @@ def announcement_end(request: Request, pk: int) -> Response:
     a.save(update_fields=["ended_at"])
     s.platform_audit(request.user, "announcement.end", a.farm, after={"id": a.pk})
     return Response(_announcement(a, timezone.now()))
+
+
+# --- own domains --------------------------------------------------------------------------------
+
+
+def _domain(r: DomainRequest) -> dict[str, Any]:
+    return {
+        "id": r.pk,
+        "farm_id": r.farm_id,
+        "farm": r.farm.name,
+        "host": r.host,
+        "status": r.status,
+        "created_at": r.created_at.isoformat(),
+        "decided_at": _day(r.decided_at),
+    }
+
+
+@api_view(["GET"])
+@permission_classes(OPERATOR)
+def domain_requests(request: Request) -> Response:
+    rows = DomainRequest.objects.select_related("farm").order_by("-id")[:100]
+    return Response([_domain(r) for r in rows])
+
+
+@api_view(["POST"])
+@permission_classes(OPERATOR)
+@operate
+def domain_decide(request: Request, pk: int, action: str) -> Response:
+    req = DomainRequest.objects.select_related("farm").filter(pk=pk).first()
+    if req is None or action not in {"approve", "reject"}:
+        return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+    return Response(_domain(domains.decide(req, request.user, approve=action == "approve")))
 
 
 # --- platform audit log -------------------------------------------------------------------------

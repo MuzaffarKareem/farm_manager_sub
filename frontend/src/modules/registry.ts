@@ -82,4 +82,12 @@ export const requirements: Requirement[] = [
   { id: "FR-L1", title: "Golden starter template: a new farm equals it, every farm contains it", milestone: "M9", status: "done" },
   { id: "FR-PL1", title: "Operator console shows account data only, never a farm's business data", milestone: "M9", status: "done" },
   { id: "FR-PL2", title: "Console: farms, plans, billing, support requests, announcements, platform log, health (platform address only)", milestone: "M9", status: "done" },
+  { id: "FR-BR1", title: "Farm name, logo and a tested palette on tab title, sign-in, brand corner and every print header", milestone: "M9", status: "done" },
+  { id: "FR-BR2", title: "Currency label (one per farm) on amounts; the farm's own time zone", milestone: "M9", status: "done" },
+  { id: "FR-BR3", title: "No platform words, no other farms, no console on a farm's screens (scan tests)", milestone: "M9", status: "done" },
+  { id: "FR-BR4", title: "No hard-coded farm name, logo or currency in code (scan test)", milestone: "M9", status: "done" },
+  { id: "FR-O3", title: "Go-live checklist from the farm's data; CSV import for customers, vendors, purchase items (check, then all or nothing)", milestone: "M9", status: "done" },
+  { id: "FR-B3", title: "Own domain for plans that include it: Owner asks, operator approves", milestone: "M9", status: "done" },
+  { id: "FR-ANN", title: "Operator announcements shown as a line on the farm's screens", milestone: "M9", status: "done" },
+  { id: "FR-U-10b", title: "Client address behind our own proxies (TRUSTED_PROXY_COUNT), forged headers ignored", milestone: "M9", status: "done" },
 ];

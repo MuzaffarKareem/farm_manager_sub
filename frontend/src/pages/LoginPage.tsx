@@ -1,8 +1,10 @@
 import { FormEvent, KeyboardEvent, useEffect, useState } from "react";
 import { getFarm, joinFarm, signIn } from "../api";
+import { applyBranding } from "../lib/brand";
 
 export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   const [farmName, setFarmName] = useState("");
+  const [logo, setLogo] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [keep, setKeep] = useState(false);
@@ -16,6 +18,8 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   useEffect(() => {
     getFarm().then((f) => {
       setFarmName(f.name);
+      setLogo(f.logo ?? null);
+      applyBranding(f);
       document.title = `Sign in - ${f.name}`; // the farm's own name, never a hard-coded one
     }).catch(() => setError("Cannot reach the server. Check your internet."));
   }, []);
@@ -47,7 +51,7 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
 
   return (
     <main>
-      <h1>{farmName}</h1>
+      <h1>{logo && <img className="brand-logo" src={logo} alt="" />}{farmName}</h1>
       {joining ? (
         <form onSubmit={join} aria-label="Join with an invitation">
           <p>Enter the invitation code the Owner gave you and choose your own username and password (at least 10 characters).</p>

@@ -214,3 +214,14 @@ Defaults are assumed and may be changed by the owner. Last updated 2026-12-21.
 - Console API is `/api/platform/` on the platform address only; sign-in has its own lock table (`PlatformSignInFailure`), same wrong-password answer for unknown names and locked names, 8-hour host-only session, CSRF required. Console code imports no business app (scan test) and every route works with no farm selected.
 - The console screens are a separate lazy chunk (`frontend/src/console`) loaded only when the browser address is a platform host (`VITE_PLATFORM_HOSTS`, default `platform.localhost`). Farm screens never import it (test).
 - Server errors (5xx) are counted by middleware (time, route, status only) for the health page until M10 monitoring.
+
+## M9d-M9f notes (branding, go-live, import, domains, announcements, proxy)
+- Branding lives on `FarmProfile` (display name, palette key, logo bytes + type + version) and `Farm.currency_label` (the Owner may change it; `fl_app` holds UPDATE on `farms_farm` through the general grant). The logo is PNG or JPEG only, checked by its first bytes, at most 200 KB; no image library was added (no re-encoding), so it is served with `nosniff`, a `sandbox` CSP and a version in the URL. SVG is refused.
+- Six palettes (green, blue, teal, clay, purple, slate), each with light and dark tokens; `apps/farms/branding.py` computes WCAG contrast and a test holds every text pair of every palette to 4.5:1. No free colour pickers.
+- `/me` and `/api/auth/farm/` carry the farm's branding; `farm` in `/me` and the report header are the display name when set. Amounts show the currency label (frontend `money()`); empty label = no prefix.
+- Go-live checklist (`apps/onboarding/golive.py`): money (every active Farm Cash and bank account has an approved opening balance), partners, customers and vendors, trial balance Balanced. The Owner can mark the first three "not needed" (stored on `FarmProfile.golive_skipped`, audited); Balanced is always a fact. An empty ledger counts as Balanced and says so.
+- CSV import (`csv_import.py`): check saves nothing (runs the real services in a rolled-back transaction), import is all or none; existing names are reported and left alone; opening balances become ordinary pending documents.
+- Own domain: the Owner asks (plans with `own_domain`), the operator approves after checking DNS; approval adds a second `FarmDomain`. `DomainRequest` is a platform table with a farm column (listed as exempt from RLS). A plan without the feature answers 400, not 403, so the role matrix keeps one meaning for 403.
+- `TRUSTED_PROXY_COUNT` (default 0): Nth address from the right of `X-Forwarded-For`; fewer entries or a bad address fall back to `REMOTE_ADDR`.
+- Two-step sign-in (M9g) is NOT built: it needs a new package (`pyotp`) and no go-ahead was given. Recorded as not built.
+- M1/M2 open deviations remain open.

@@ -17,5 +17,9 @@ urlpatterns = [
     path("accept-invitation/", views.accept_invitation_view, name="auth-accept-invitation"),
     path("support-enter/", support.support_enter, name="auth-support-enter"),
     path("farms/", views.my_farms, name="auth-farms"),
+    path("two-step/", views.two_step_status, name="auth-two-step"),
+    path("two-step/setup/", views.two_step_setup, name="auth-two-step-setup"),
+    path("two-step/confirm/", views.two_step_confirm, name="auth-two-step-confirm"),
+    path("two-step/disable/", views.two_step_disable, name="auth-two-step-disable"),
     path("change-password/", views.change_password, name="auth-change-password"),
 ]

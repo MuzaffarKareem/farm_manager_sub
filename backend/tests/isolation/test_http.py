@@ -44,6 +44,7 @@ def test_sign_in_and_me(farm_a: Farm) -> None:
     assert body.pop("branding")["name"] == "Farm A"
     assert body.pop("currency_label") == ""
     assert body.pop("announcements") == []
+    assert body.pop("two_step") == {"enabled": False, "required": False}
     assert banner.startswith("Trial: ")
     assert body == {
         "farm_username": "bilal",

@@ -232,3 +232,20 @@ class SupportAccessGrant(models.Model):
 
     def __str__(self) -> str:
         return f"support for farm {self.farm_id} until {self.ends_at:%Y-%m-%d %H:%M}"
+
+
+class TwoStep(models.Model):
+    """A person's authenticator (FR-U-11). Platform table, one row per person, no farm column.
+
+    The same person signs in the same way on every farm. ``confirmed_at`` stays empty until the
+    person has typed one valid code, so a half-finished set-up never locks anyone out. Backup codes
+    are stored only as hashes and each works once. ``last_step`` stops a code being used twice."""
+
+    person = models.OneToOneField(Person, on_delete=models.CASCADE, related_name="two_step")
+    secret = models.CharField(max_length=64)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    backup_hashes = models.JSONField(default=list)
+    last_step = models.BigIntegerField(default=0)
+
+    def __str__(self) -> str:
+        return f"two-step for person {self.person_id}"

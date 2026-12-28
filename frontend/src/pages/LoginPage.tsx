@@ -1,5 +1,5 @@
 import { FormEvent, KeyboardEvent, useEffect, useState } from "react";
-import { getFarm, joinFarm, signIn } from "../api";
+import { NEEDS_CODE, getFarm, joinFarm, signIn } from "../api";
 import { applyBranding } from "../lib/brand";
 
 export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
@@ -15,6 +15,8 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   const [code, setCode] = useState("");
   const [display, setDisplay] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [needCode, setNeedCode] = useState(false);
+  const [otp, setOtp] = useState("");
 
   useEffect(() => {
     fetch("/api/auth/legal/").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setLegal(d); }).catch(() => undefined);
@@ -29,8 +31,9 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     try {
-      const problem = await signIn(username, password, keep);
-      if (problem) setError(problem);
+      const problem = await signIn(username, password, keep, otp);
+      if (problem === NEEDS_CODE) { setNeedCode(true); setError(null); }
+      else if (problem) setError(problem);
       else onSignedIn();
     } catch {
       setError("No internet connection.");
@@ -71,6 +74,11 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
         <label>Password<input type="password" value={password} onKeyUp={onKey}
           onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
         {capsLock && <p role="status">Caps Lock is on.</p>}
+        {needCode && (
+          <label>Code from your authenticator app (or a backup code)
+            <input value={otp} onChange={(e) => setOtp(e.target.value)} autoComplete="one-time-code" inputMode="numeric" autoFocus />
+          </label>
+        )}
         <label><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep me signed in</label>
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}

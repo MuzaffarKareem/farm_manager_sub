@@ -10,9 +10,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts import lockout, services
+from apps.accounts import lockout, services, twostep
 from apps.accounts.api.permissions import codes_of
-from apps.accounts.features import features_of
+from apps.accounts.features import feature_value, features_of
 from apps.accounts.models import Membership, PersonFarm
 from apps.console.announcements import live_for as live_announcements
 from apps.core.api import body, handled
@@ -25,6 +25,8 @@ from apps.subscriptions.summary import banner, summary
 
 # One message whether the name, the password or the farm is wrong (FR-U-2).
 BAD_LOGIN = {"detail": "Wrong username or password."}
+CODE_NEEDED = {"detail": "Enter the code from your authenticator app.", "code_required": True}
+CODE_WRONG = {"detail": "That code is not right.", "code_required": True}
 
 
 def _address(request: Any) -> str:
@@ -59,6 +61,13 @@ def login_view(request: Request) -> Response:
     if person is None:
         lockout.record_failure(lockout.SIGNIN, username, address)
         return Response(BAD_LOGIN, status=status.HTTP_400_BAD_REQUEST)
+    if twostep.is_enabled(person):  # the password was right; now the code (FR-U-11)
+        code = str(data.get("code", "")).strip()
+        if not code:
+            return Response(CODE_NEEDED, status=status.HTTP_400_BAD_REQUEST)
+        if not twostep.verify(person, code):
+            lockout.record_failure(lockout.SIGNIN, username, address)
+            return Response(CODE_WRONG, status=status.HTTP_400_BAD_REQUEST)
     lockout.clear(lockout.SIGNIN, username)
     membership = Membership.objects.filter(person=person, is_active=True).first()
     state = subscription_state(http_request.farm.pk)  # type: ignore[attr-defined]
@@ -132,6 +141,10 @@ def me(request: Request) -> Response:
             # What the plan includes, so screens can hide what would only be refused.
             "features": {k: v != "off" for k, v in features_of(farm_id).items()},
             "must_change_password": bool(request.user.must_change_password),  # type: ignore[union-attr]
+            "two_step": {
+                "enabled": twostep.is_enabled(request.user),  # type: ignore[arg-type]
+                "required": twostep_required(request.user, membership.role, farm_id),
+            },
             "announcements": live_announcements(farm_id),
             # The banner every screen shows (SRS 18.2); the Owner's page has the detail.
             "subscription": _banner(farm_id, membership.role),
@@ -249,3 +262,61 @@ def change_password(request: Request) -> Response:
     )
     update_session_auth_hash(request._request, request.user)  # type: ignore[arg-type]  # keep THIS session signed in
     return Response({"detail": "Password changed."})
+
+
+# --- two-step sign-in (FR-U-11) -----------------------------------------------------------------
+
+
+def twostep_required(person: Any, role: str, farm_id: int) -> bool:
+    """The Owner of a farm whose plan says ``required_owner`` must have it on."""
+    return (
+        role == "owner"
+        and feature_value(farm_id, "two_step") == "required_owner"
+        and not twostep.is_enabled(person)
+    )
+
+
+def _account_label(request: Request) -> tuple[str, str]:
+    m = Membership.objects.filter(person=request.user, is_active=True).first()
+    brand = branding_of(request._request.farm)["name"]  # type: ignore[attr-defined]
+    return (m.farm_username if m else "user"), str(brand)
+
+
+@api_view(["GET"])
+def two_step_status(request: Request) -> Response:
+    return Response(
+        {
+            "enabled": twostep.is_enabled(request.user),  # type: ignore[arg-type]
+            "backup_codes_left": twostep.remaining_backup_codes(request.user),  # type: ignore[arg-type]
+        }
+    )
+
+
+@api_view(["POST"])
+@handled(twostep.TwoStepError)
+def two_step_setup(request: Request) -> Response:
+    account, issuer = _account_label(request)
+    return Response(twostep.begin_setup(request.user, account, issuer))  # type: ignore[arg-type]
+
+
+@api_view(["POST"])
+@handled(twostep.TwoStepError)
+def two_step_confirm(request: Request) -> Response:
+    codes = twostep.confirm_setup(request.user, body(request).get("code"))  # type: ignore[arg-type]
+    return Response({"backup_codes": codes})
+
+
+@api_view(["POST"])
+@handled(twostep.TwoStepError)
+def two_step_disable(request: Request) -> Response:
+    farm_id: int = request._request.farm.pk  # type: ignore[attr-defined]
+    m = Membership.objects.filter(person=request.user, is_active=True).first()
+    if (
+        m is not None
+        and m.role == "owner"
+        and feature_value(farm_id, "two_step") == "required_owner"
+    ):
+        raise twostep.TwoStepError("Your plan requires two-step sign-in for the Owner.")
+    d = body(request)
+    twostep.disable(request.user, d.get("password"), d.get("code"))  # type: ignore[arg-type]
+    return Response({"detail": "Two-step sign-in is off."})

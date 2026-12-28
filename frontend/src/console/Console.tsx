@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { ApiError, api, get } from "../api";
+import { TwoStepCard } from "../lib/TwoStep";
 import Announcements from "./Announcements";
 import Audit from "./Audit";
 import Billing from "./Billing";
@@ -21,6 +22,7 @@ const TABS: [string, string, () => ReactNode][] = [
   ["announcements", "Announcements", () => <Announcements />],
   ["audit", "Platform log", () => <Audit />],
   ["health", "Health", () => <Health />],
+  ["security", "My sign-in", () => <TwoStepCard base="/api/platform" />],
 ];
 
 export function message(e: unknown): string {
@@ -30,12 +32,17 @@ export function message(e: unknown): string {
 function SignIn({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const [needCode, setNeedCode] = useState(false);
+  const [otp, setOtp] = useState("");
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { document.title = "Platform sign in"; fetch("/api/platform/csrf/"); }, []);
   async function submit(e: FormEvent) {
     e.preventDefault();
-    try { await api("POST", "/api/platform/login/", { login_name: name, password }); onDone(); }
-    catch (err) { setError(message(err)); }
+    try { await api("POST", "/api/platform/login/", { login_name: name, password, ...(otp ? { code: otp } : {}) }); onDone(); }
+    catch (err) {
+      if (!otp && /authenticator app/.test(message(err))) { setNeedCode(true); setError(null); }
+      else setError(message(err));
+    }
   }
   return (
     <main>
@@ -43,6 +50,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
       <form onSubmit={submit} aria-label="Operator sign in">
         <label>Login name<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
+        {needCode && <label>Code from your authenticator app (or a backup code)<input value={otp} onChange={(e) => setOtp(e.target.value)} autoComplete="one-time-code" inputMode="numeric" autoFocus /></label>}
         {error && <p role="alert" className="error">{error}</p>}
         <button type="submit">Sign in</button>
       </form>

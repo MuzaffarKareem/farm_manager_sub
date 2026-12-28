@@ -29,6 +29,12 @@ PASSWORD_FIRST_ALLOWED = frozenset(
         "/api/auth/logo/",
     }
 )
+# An Owner whose plan requires two-step sign-in may do only this until it is on.
+TWO_STEP_ALLOWED = PASSWORD_FIRST_ALLOWED | {
+    "/api/auth/two-step/",
+    "/api/auth/two-step/setup/",
+    "/api/auth/two-step/confirm/",
+}
 
 
 def _not_found() -> HttpResponse:
@@ -121,6 +127,14 @@ class FarmSessionMiddleware:
                 if request.path not in PASSWORD_FIRST_ALLOWED:
                     return JsonResponse(
                         {"detail": "Choose a new password first.", "must_change_password": True},
+                        status=403,
+                    )
+            elif farm is not None and member is not None and request.path not in TWO_STEP_ALLOWED:
+                from apps.accounts.api.views import twostep_required
+
+                if twostep_required(user, member.role, farm.pk):
+                    return JsonResponse(
+                        {"detail": "Set up two-step sign-in first.", "two_step_required": True},
                         status=403,
                     )
         return self.get_response(request)

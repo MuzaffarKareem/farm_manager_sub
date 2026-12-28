@@ -21,6 +21,7 @@ from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from apps.accounts import twostep
 from apps.accounts.models import Person, SupportAccessGrant
 from apps.core.api import body
 from apps.farms.models import Farm
@@ -40,6 +41,8 @@ from . import domains, lockout
 from .models import Announcement, BackupRun, DomainRequest, ServerError
 
 BAD_LOGIN = {"detail": "Wrong login name or password."}
+CODE_NEEDED = {"detail": "Enter the code from your authenticator app.", "code_required": True}
+CODE_WRONG = {"detail": "That code is not right.", "code_required": True}
 _DUMMY = Person()
 _DUMMY.set_password("not-a-real-password")  # checked for unknown names so timing tells nothing
 OPERATOR_SESSION_HOURS = 8
@@ -103,6 +106,13 @@ def sign_in(request: Request) -> Response:
     if person is None or not person.check_password(password):
         lockout.record_failure(name, address)
         return Response(BAD_LOGIN, status=status.HTTP_400_BAD_REQUEST)
+    if twostep.is_enabled(person):
+        code = str(data.get("code", "")).strip()
+        if not code:
+            return Response(CODE_NEEDED, status=status.HTTP_400_BAD_REQUEST)
+        if not twostep.verify(person, code):
+            lockout.record_failure(name, address)
+            return Response(CODE_WRONG, status=status.HTTP_400_BAD_REQUEST)
     lockout.clear(name)
     login(request._request, person, backend="apps.accounts.backends.MembershipBackend")
     request._request.session.set_expiry(OPERATOR_SESSION_HOURS * 3600)
@@ -632,3 +642,52 @@ def health(request: Request) -> Response:
             ),
         }
     )
+
+
+# --- the operator's own two-step sign-in -------------------------------------------------------
+
+
+@api_view(["GET"])
+@permission_classes(OPERATOR)
+def two_step_status(request: Request) -> Response:
+    return Response(
+        {
+            "enabled": twostep.is_enabled(cast(Person, request.user)),
+            "backup_codes_left": twostep.remaining_backup_codes(cast(Person, request.user)),
+        }
+    )
+
+
+@api_view(["POST"])
+@permission_classes(OPERATOR)
+def two_step_setup(request: Request) -> Response:
+    person = cast(Person, request.user)
+    try:
+        return Response(twostep.begin_setup(person, person.login_name, "Operator console"))
+    except twostep.TwoStepError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(["POST"])
+@permission_classes(OPERATOR)
+def two_step_confirm(request: Request) -> Response:
+    person = cast(Person, request.user)
+    try:
+        codes = twostep.confirm_setup(person, body(request).get("code"))
+    except twostep.TwoStepError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    s.platform_audit(person, "operator.two_step_on", None)
+    return Response({"backup_codes": codes})
+
+
+@api_view(["POST"])
+@permission_classes(OPERATOR)
+def two_step_disable(request: Request) -> Response:
+    person = cast(Person, request.user)
+    d = body(request)
+    try:
+        twostep.disable(person, d.get("password"), d.get("code"))
+    except twostep.TwoStepError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    s.platform_audit(person, "operator.two_step_off", None)
+    return Response({"detail": "Two-step sign-in is off."})

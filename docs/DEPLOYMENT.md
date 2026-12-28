@@ -72,6 +72,7 @@ The health page of the console shows the last backup and warns after 36 hours.
 | Operator console shares no code path with farm data | `tests/console` (FR-PL1 scan) |
 | `/admin/` is on the platform address only | `tests/isolation/test_http.py` |
 | Secrets not in git | `git ls-files` shows only `backend/.env.example` |
+| Two-step sign-in: code needed after password, replay refused, Owner forced on required plans | `tests/twostep/` |
 | HTTPS, HSTS, cookie flags, proxy headers | **manual**: check on the real host |
 | Load test with 20 farms | **not yet run**: `backend/scripts/load_test.py` is written (reads only; needs 20 disposable test farms with one test user); run it against the real host and record the numbers |
 | Dependency audit (`pip-audit`, `npm audit`) | **manual before launch** |

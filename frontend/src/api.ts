@@ -84,6 +84,8 @@ export interface Me {
   currency_label?: string;
   /** True until the Owner replaces the first password the operator made. */
   must_change_password?: boolean;
+  /** Two-step sign-in: on for this person, and whether the plan makes it compulsory for them. */
+  two_step?: { enabled: boolean; required: boolean };
   /** The line every screen shows about the subscription (null state: none; banner null: nothing). */
   subscription?: { state: string | null; banner: string | null };
   /** What the farm's plan includes (purchases, custom_roles, ...). The server refuses the rest. */
@@ -95,15 +97,22 @@ export interface Me {
   phone: string;
 }
 
-export async function signIn(username: string, password: string, keep: boolean): Promise<string | null> {
+/** Returned by signIn when the password was right and the authenticator code is still needed. */
+export const NEEDS_CODE = "code-required";
+
+export async function signIn(username: string, password: string, keep: boolean, code = ""): Promise<string | null> {
   await fetch("/api/auth/csrf/");
   const r = await fetch("/api/auth/login/", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
-    body: JSON.stringify({ username, password, keep_signed_in: keep }),
+    body: JSON.stringify({ username, password, keep_signed_in: keep, ...(code ? { code } : {}) }),
   });
   if (r.ok) return null;
   if (r.status >= 500) return "Server problem. Please try again.";
+  if (r.status === 400) {
+    const body = await r.json().catch(() => null);
+    if (body?.code_required) return code ? String(body.detail) : NEEDS_CODE;
+  }
   if (r.status === 403) {  // right password, but the farm's subscription locks this role out
     const body = await r.json().catch(() => null);
     if (body?.detail) return String(body.detail);

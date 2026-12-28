@@ -225,3 +225,10 @@ Defaults are assumed and may be changed by the owner. Last updated 2026-12-21.
 - `TRUSTED_PROXY_COUNT` (default 0): Nth address from the right of `X-Forwarded-For`; fewer entries or a bad address fall back to `REMOTE_ADDR`.
 - Two-step sign-in (M9g) is NOT built: it needs a new package (`pyotp`) and no go-ahead was given. Recorded as not built.
 - M1/M2 open deviations remain open.
+
+## M9g: two-step sign-in (2026-12-28)
+
+- Package `pyotp` 2.12.5 approved by the owner and pinned in `backend/requirements.txt` (D7).
+- Table `accounts_twostep` is a platform table (one row per person, no farm column), so a person uses the same authenticator on every farm. The secret is stored as text; backup codes only as SHA-256 hashes. Not encrypted at rest: database access equals loss of the second factor. Revisit if the hosting plan needs it.
+- Required for the Owner when `PlanFeature(two_step) = required_owner`. Enforced in `FarmMiddleware` (allowlist `TWO_STEP_ALLOWED`), not in each view, so no route can forget it.
+- Lost device: operator runs `manage.py reset_two_step`; there is no self-service reset by design.

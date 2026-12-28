@@ -35,6 +35,7 @@ import ReturnForm from "./pages/ReturnForm";
 import Returns from "./pages/Returns";
 import VendorPayments from "./pages/VendorPayments";
 import { ChangePassword, JoinAnotherFarm } from "./pages/Account";
+import { TwoStepCard } from "./lib/TwoStep";
 import AuditLog from "./pages/AuditLog";
 import Roles from "./pages/Roles";
 import SubscriptionPage from "./pages/Subscription";
@@ -123,6 +124,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
         ))}
         <span style={{ flex: 1 }} />
         <NavLink to="/password">Change my password</NavLink>
+        <NavLink to="/two-step">Two-step sign-in</NavLink>
         <NavLink to="/join-farm">Join another farm</NavLink>
         <button className="secondary" onClick={toggle}>{theme === "light" ? "Dark mode" : "Light mode"}</button>
         <button className="secondary" onClick={async () => { await signOut(); onSignedOut(); }}>
@@ -172,6 +174,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           <Route path="/subscription" element={<SubscriptionPage />} />
           <Route path="/support" element={<SupportAccess />} />
           <Route path="/password" element={<ChangePassword />} />
+          <Route path="/two-step" element={<TwoStepCard base="/api/auth" required={!!me.two_step?.required} />} />
           <Route path="/join-farm" element={<JoinAnotherFarm />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
@@ -189,6 +192,15 @@ export function Gate() {
   if (isLoading) return <p>Loading…</p>;
   if (error instanceof ApiError && error.status === 0) return <p role="alert">{error.message}</p>;
   if (!me) return <LoginPage onSignedIn={() => qc.invalidateQueries({ queryKey: ["me"] })} />;
+  if (me.two_step?.required && !me.two_step.enabled && !me.must_change_password) {
+    return (
+      <main className="content">
+        <h1><BrandLogo />{me.farm}</h1>
+        <TwoStepCard base="/api/auth" required onChange={() => qc.invalidateQueries({ queryKey: ["me"] })} />
+        <button className="secondary" onClick={async () => { await signOut(); qc.clear(); qc.invalidateQueries({ queryKey: ["me"] }); }}>Sign out</button>
+      </main>
+    );
+  }
   if (me.must_change_password) {
     return (
       <main className="content">

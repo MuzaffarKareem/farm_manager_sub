@@ -1,6 +1,6 @@
 # M9 report: onboarding, platform console, import, branding, go-live
 
-Status (2026-12-28): **M9 complete except M9g (two-step sign-in), which is not built**: it needs a new package (`pyotp`) and no go-ahead was given. Phases M9a to M9f are in four commits.
+Status (2026-12-28): **M9 complete, including M9g (two-step sign-in)**, added after the owner approved the `pyotp` package. Phases M9a to M9f are in commits `0a9b40a`, `dde5930`, `597676a`; M9g follows in its own commit.
 
 Acceptance (SRS section 23): "Template equals seeded data; a new farm reaches Balanced; two farms look different." Met:
 
@@ -28,9 +28,10 @@ Acceptance (SRS section 23): "Template equals seeded data; a new farm reaches Ba
 - **M9f:** `TRUSTED_PROXY_COUNT` (forged `X-Forwarded-For` ignored); own-domain request by the Owner and approval by the operator, with `ALLOWED_HOSTS` that follows the farm addresses in the database; announcements as lines on the farm's screens; console tabs for domains and announcements.
 - **Front end:** a new look (green design system, mobile menu, tables that scroll, dark theme) made by a second session.
 
+- **M9g two-step sign-in (FR-U-11):** `pyotp` 2.12.5 added with the owner's yes. Authenticator app (6-digit time codes, one step of drift, a used code is never accepted twice) or one of eight single-use backup codes (stored only as hashes); set-up is confirmed with one valid code before it switches on; turning it off needs the password and a code. Asked for only after the password is right and a wrong code counts toward the same sign-in lock. Required for the Owner when the plan's `two_step` feature is `required_owner` (Standard, Business): until set up, every route but `me`, set-up and sign-out answers 403 `two_step_required`, and the Owner cannot turn it off. Operators can set it up under "My sign-in" in the console and then need it to sign in. A person who loses phone and backup codes: `manage.py reset_two_step` (farm address and username, or `--operator`), written to the platform log. The secret is stored in the database as text (not encrypted); protect the database and its backups. No QR code is drawn (no image library added): the person types the key. Tests: `tests/twostep/` (9), `pages/m9g.test.tsx` (3).
+
 ## Open items
 
-- **M9g two-step sign-in** is not built: needs `pyotp`. Decide when to add it.
 - The daily state update (`evaluate_all`), per-farm export, backups, throttling and monitoring are M10.
 - A reversal of a subscription payment does not shorten the paid period (the operator edits by hand).
 - Logo files are not re-encoded (no image library); they are served with `nosniff` and a sandbox CSP.

@@ -90,4 +90,5 @@ export const requirements: Requirement[] = [
   { id: "FR-B3", title: "Own domain for plans that include it: Owner asks, operator approves", milestone: "M9", status: "done" },
   { id: "FR-ANN", title: "Operator announcements shown as a line on the farm's screens", milestone: "M9", status: "done" },
   { id: "FR-U-10b", title: "Client address behind our own proxies (TRUSTED_PROXY_COUNT), forged headers ignored", milestone: "M9", status: "done" },
+  { id: "FR-U-11", title: "Two-step sign-in with an authenticator app and backup codes; required for the Owner when the plan says so", milestone: "M9", status: "done" },
 ];

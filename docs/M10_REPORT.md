@@ -20,6 +20,6 @@ Status (2026-12-28): **built and tested in the code; not launched.** Items that 
 
 1. Hosting choice, then run the deployment checklist, the load test and a restore rehearsal there.
 2. Write the terms and privacy texts.
-3. Decide on `pyotp` for two-step sign-in (M8/M9g); nothing added without a yes.
+3. Tell farms and operators how to use two-step sign-in, and keep the lost-phone procedure (`reset_two_step`) behind a real identity check.
 4. A shared cache (for example Redis) if more than one worker runs.
 5. Dependency audit (`pip-audit`, `npm audit`) before launch.

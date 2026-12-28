@@ -209,3 +209,8 @@ Defaults are assumed and may be changed by the owner. Last updated 2026-12-21.
 - Addresses: one subdomain label, 3 to 40 characters, no leading or trailing dash, no double dash, not reserved (list in `apps/onboarding/addresses.py`, plus the platform host's own name). The suffix is `FARM_DOMAIN_SUFFIX` (default `localhost`); no farm domain is written anywhere else.
 - Golden template: `apps/farms/golden_template.json` is generated from the starter data and reviewed; `template_problems(exact=...)` compares a farm to it (exact for a new farm, at-least for old ones); `manage.py check_template` runs it over every farm. Any later change to the starter data must change that file and ship a data migration (FR-L1).
 - M1/M2 open deviations stay open.
+
+## M9b/M9c notes (operator console)
+- Console API is `/api/platform/` on the platform address only; sign-in has its own lock table (`PlatformSignInFailure`), same wrong-password answer for unknown names and locked names, 8-hour host-only session, CSRF required. Console code imports no business app (scan test) and every route works with no farm selected.
+- The console screens are a separate lazy chunk (`frontend/src/console`) loaded only when the browser address is a platform host (`VITE_PLATFORM_HOSTS`, default `platform.localhost`). Farm screens never import it (test).
+- Server errors (5xx) are counted by middleware (time, route, status only) for the health page until M10 monitoring.

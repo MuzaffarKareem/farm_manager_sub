@@ -77,4 +77,9 @@ export const requirements: Requirement[] = [
   { id: "FR-R", title: "Sales returns against an approved invoice, limited by what was sold", milestone: "M5", status: "done" },
   { id: "FR-P5", title: "Customer refunds, never more than the credit", milestone: "M5", status: "done" },
   { id: "FR-A10", title: "Invoice with approved returns cannot be reversed", milestone: "M5", status: "done" },
+  { id: "FR-O1", title: "New farm made in one transaction: address, trial, Owner, starter data, audit; all or nothing", milestone: "M9", status: "done" },
+  { id: "FR-O2", title: "Farm address rules and reserved names", milestone: "M9", status: "done" },
+  { id: "FR-L1", title: "Golden starter template: a new farm equals it, every farm contains it", milestone: "M9", status: "done" },
+  { id: "FR-PL1", title: "Operator console shows account data only, never a farm's business data", milestone: "M9", status: "done" },
+  { id: "FR-PL2", title: "Console: farms, plans, billing, support requests, announcements, platform log, health (platform address only)", milestone: "M9", status: "done" },
 ];

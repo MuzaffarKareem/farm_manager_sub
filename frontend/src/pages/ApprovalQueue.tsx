@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -42,8 +43,8 @@ export default function ApprovalQueue({ me }: { me: Me }) {
                 <td>{d.doc_date}</td><td>{d.summary}</td><td>{d.created_by}</td><td>{d.memo}</td>
                 {isOwner && (
                   <td>
-                    <button disabled={decide.isPending} onClick={() => decide.mutate({ d, action: "approve" })}>Approve</button>{" "}
-                    <button className="danger" disabled={decide.isPending} onClick={() => reject(d)}>Reject</button>
+                    <WriteButton disabled={decide.isPending} onClick={() => decide.mutate({ d, action: "approve" })}>Approve</WriteButton>{" "}
+                    <WriteButton className="danger" disabled={decide.isPending} onClick={() => reject(d)}>Reject</WriteButton>
                   </td>
                 )}
               </tr>

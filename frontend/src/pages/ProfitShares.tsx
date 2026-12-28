@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Me, api, get, newKey } from "../api";
@@ -73,7 +74,7 @@ export default function ProfitShares({ me }: { me: Me }) {
             <input inputMode="decimal" style={{ width: 80 }} value={pct[p.id] ?? ""} onChange={(e) => setPct({ ...pct, [p.id]: e.target.value })} />
           </label>
         ))}
-        <button disabled={pctSum !== 10000} onClick={saveShares}>Save shares</button>
+        <WriteButton disabled={pctSum !== 10000} onClick={saveShares}>Save shares</WriteButton>
         <span>{pctSum === null ? "" : `Total ${fromCents(pctSum)}%`}</span>
       </div>
       {shares.data?.schedule.map((s) => (

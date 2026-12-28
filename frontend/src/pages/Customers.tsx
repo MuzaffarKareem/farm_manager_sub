@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
@@ -53,7 +54,7 @@ export default function Customers() {
         <label>Phone<input name="phone" defaultValue={edit?.phone ?? ""} /></label>
         <label>Address<input name="address" defaultValue={edit?.address ?? ""} /></label>
         <label>Credit limit (blank = none)<input name="credit_limit" inputMode="decimal" defaultValue={edit?.credit_limit ?? ""} /></label>
-        <button type="submit">{edit ? "Save changes" : "Add customer"}</button>
+        <WriteButton type="submit">{edit ? "Save changes" : "Add customer"}</WriteButton>
         {edit && <button type="button" className="secondary" onClick={() => setEdit(null)}>Cancel</button>}
       </form>
       {ob && <OpeningBalance customer={ob} onDone={() => { setOb(null); qc.invalidateQueries(); }} />}
@@ -98,7 +99,7 @@ function OpeningBalance({ customer, onDone }: { customer: Customer; onDone: () =
       <strong>Opening balance for {customer.name} (goes to the Owner for approval)</strong>
       <label>Date<input name="date" type="date" required /></label>
       <label>Amount owed<input name="amount" inputMode="decimal" required /></label>
-      <button type="submit">Save</button>
+      <WriteButton type="submit">Save</WriteButton>
       <button type="button" className="secondary" onClick={onDone}>Cancel</button>
       {error && <p role="alert" className="error">{error}</p>}
     </form>

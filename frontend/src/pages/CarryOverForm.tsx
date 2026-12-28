@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError, api, get } from "../api";
@@ -74,7 +75,7 @@ export default function CarryOverForm({ month, stock }: { month: string; stock: 
         </div>
       )}
       <div className="row">
-        <button type="button" disabled={bad} onClick={save}>Save stock</button>
+        <WriteButton type="button" disabled={bad} onClick={save}>Save stock</WriteButton>
         {msg && <span role="status">{msg}</span>}
         {error && <span role="alert" className="error">{error}</span>}
       </div>

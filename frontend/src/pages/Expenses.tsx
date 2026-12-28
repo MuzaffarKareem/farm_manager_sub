@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Me, api, get, newKey } from "../api";
@@ -101,12 +102,12 @@ export default function Expenses({ me }: { me: Me }) {
       <div className="row">
         {heads.data?.map((h) => (
           <span key={h.id} className="badge">{h.code} {h.name}{!h.is_active && " (inactive)"}{" "}
-            <button className="secondary" onClick={() => toggle(h)}>{h.is_active ? "Deactivate" : "Activate"}</button></span>
+            <WriteButton className="secondary" onClick={() => toggle(h)}>{h.is_active ? "Deactivate" : "Activate"}</WriteButton></span>
         ))}
       </div>
       <div className="row">
         <label>New head<input value={newHead} onChange={(e) => setNewHead(e.target.value)} /></label>
-        <button disabled={!newHead.trim()} onClick={addHead}>Add head</button>
+        <WriteButton disabled={!newHead.trim()} onClick={addHead}>Add head</WriteButton>
       </div>
     </section>
   );

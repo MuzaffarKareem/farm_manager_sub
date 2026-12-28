@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -67,7 +68,7 @@ export default function Payments({ me }: { me?: import("../api").Me }) {
           </label>
           <label>Amount<input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setDone(null); }} /></label>
           <label>Date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-          <button type="button" data-save disabled={!can} onClick={save}>Save payment</button>
+          <WriteButton type="button" data-save disabled={!can} onClick={save}>Save payment</WriteButton>
         </div>
         {preview.data && (
           <div aria-label="This payment will settle">

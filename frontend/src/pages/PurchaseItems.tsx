@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError, api, get, newKey } from "../api";
@@ -55,7 +56,7 @@ export default function PurchaseItems() {
           </select>
         </label>
         <label>Usual rate (optional)<input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} /></label>
-        <button disabled={!name.trim() || !unit.trim() || !head} onClick={add}>Add item</button>
+        <WriteButton disabled={!name.trim() || !unit.trim() || !head} onClick={add}>Add item</WriteButton>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
     </section>

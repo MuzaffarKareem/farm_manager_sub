@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -161,9 +162,9 @@ export default function BillForm({ me, edit }: { me?: Me; edit?: BillDetailData 
         </div>
         {error && <p role="alert" className="error">{error}</p>}
         {problem && <p className="error">{problem}</p>}
-        <button type="button" data-save disabled={busy || problem !== null} onClick={save}>
+        <WriteButton type="button" data-save disabled={busy || problem !== null} onClick={save}>
           {edit ? "Save changes" : me?.role === "owner" ? "Save and approve" : "Save for approval"}
-        </button>
+        </WriteButton>
       </form>
     </section>
   );

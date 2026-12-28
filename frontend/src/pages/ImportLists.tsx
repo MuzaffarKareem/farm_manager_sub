@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { ChangeEvent, useEffect, useState } from "react";
 import { ApiError, api, get } from "../api";
 
@@ -39,8 +40,8 @@ export default function ImportLists() {
         {sample && <p>First line of your file: <code>{sample}</code>{kind !== "purchase_items" && " (opening_balance is optional; the Owner approves it like any entry)"}</p>}
         <label>CSV file<input type="file" accept=".csv,text/csv" onChange={pick} /></label>
         {fileName && <p role="status">Loaded {fileName}.</p>}
-        <button disabled={!csv} onClick={() => send("/api/onboarding/import/check/")}>Check the file</button>{" "}
-        <button disabled={!csv || !result || !result.ok || result.saved} onClick={() => send("/api/onboarding/import/")}>Import</button>
+        <WriteButton disabled={!csv} onClick={() => send("/api/onboarding/import/check/")}>Check the file</WriteButton>{" "}
+        <WriteButton disabled={!csv || !result || !result.ok || result.saved} onClick={() => send("/api/onboarding/import/")}>Import</WriteButton>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       {result && (

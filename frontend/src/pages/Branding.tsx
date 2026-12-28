@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChangeEvent, useEffect, useState } from "react";
 import { ApiError, Me, api, get } from "../api";
@@ -113,7 +114,7 @@ export default function Branding({ me }: { me: Me }) {
         </div>
         {error && <p role="alert" className="error">{error}</p>}
         {saved && <p role="status">Saved. {me.farm}'s screens now use it.</p>}
-        <button onClick={save}>Save</button>
+        <WriteButton onClick={save}>Save</WriteButton>
       </div>
       <OwnDomain />
     </section>

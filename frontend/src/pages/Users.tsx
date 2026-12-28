@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError, Me, api, can, get } from "../api";
@@ -121,7 +122,7 @@ export default function Users({ me }: { me: Me }) {
                 {activeRoles.map((r) => <option key={r.id} value={`c:${r.id}`}>{r.name}</option>)}
               </select>
             </label>
-            <button disabled={!username.trim() || !password} onClick={add}>Add person</button>
+            <WriteButton disabled={!username.trim() || !password} onClick={add}>Add person</WriteButton>
           </div>
 
           <h2>Invite a person</h2>
@@ -158,10 +159,10 @@ export default function Users({ me }: { me: Me }) {
               </select>
             </label>
             <label>Your password<input type="password" autoComplete="current-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
-            <button disabled={!heir || !confirm} onClick={() => {
+            <WriteButton disabled={!heir || !confirm} onClick={() => {
               if (window.confirm("You will become an Admin. Continue?"))
                 run(async () => { await api("POST", "/api/users/ownership/", { membership_id: Number(heir), password: confirm }); setConfirm(""); setHeir(""); qc.invalidateQueries({ queryKey: ["me"] }); }, "Ownership moved.");
-            }}>Transfer ownership</button>
+            }}>Transfer ownership</WriteButton>
           </div>
         </>
       )}

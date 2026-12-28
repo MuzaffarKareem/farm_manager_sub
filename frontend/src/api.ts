@@ -4,7 +4,7 @@ function csrfToken(): string {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(message: string, public status: number, public code?: string) {
     super(message);
   }
 }
@@ -25,7 +25,7 @@ export async function api<T>(method: string, path: string, body?: unknown, key?:
     throw new ApiError("No internet connection.", 0);
   }
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(data?.detail ?? "Something went wrong.", r.status);
+  if (!r.ok) throw new ApiError(data?.detail ?? "Something went wrong.", r.status, data?.code);
   return data as T;
 }
 

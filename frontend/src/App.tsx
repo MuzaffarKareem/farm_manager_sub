@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-dom";
 import { ApiError, FarmLink, Me, can, farmUrl, get, signOut, hasFeature } from "./api";
@@ -43,6 +43,8 @@ import SupportAccess from "./pages/SupportAccess";
 import Users from "./pages/Users";
 import Vendors from "./pages/Vendors";
 import { VendorStatement } from "./pages/Statement";
+import { MeContext, isWritable } from "./lib/gates";
+import { dismiss, dismissedToday, pickBanner } from "./lib/parts";
 
 const VIEW_CODES = [
   "sales.view", "payments.view", "returns.view", "purchases.view", "cash.view", "expenses.view",
@@ -101,19 +103,24 @@ function useTheme() {
 export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   const [theme, toggle] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
-  const readOnly = me.subscription?.state === "suspended" || me.subscription?.state === "cancelled";
+  const readOnly = !isWritable(me);
+  const banner = pickBanner(me);
+  const [, bump] = useState(0);
   const farms = useQuery({ queryKey: ["my-farms"], queryFn: () => get<FarmLink[]>("/api/auth/farms/") });
   useEffect(() => { document.title = me.farm; }, [me.farm]);
   return (
+    <MeContext.Provider value={me}>
     <div className="shell">
       {me.support && (
         <p role="status" className="banner warn">
           Support session: {me.support.operator} is looking at this farm, read-only, until {new Date(me.support.ends_at).toLocaleString()}.
         </p>
       )}
-      {me.subscription?.banner && (
-        <p role="status" className={`banner ${readOnly || me.subscription.state === "past_due" ? "warn" : ""}`}>
-          {me.subscription.banner}
+      {banner && !(banner.dismissible && dismissedToday(banner.key)) && (
+        <p role="status" className={`banner ${banner.warn ? "warn" : ""}`}>
+          {banner.text}
+          {me.role === "owner" && me.subscription?.state !== "active" && <>{" "}<NavLink to="/subscription">Open subscription</NavLink></>}
+          {banner.dismissible && <button className="secondary banner-x" onClick={() => { dismiss(banner.key); bump((n) => n + 1); }}>Dismiss for today</button>}
         </p>
       )}
       {me.announcements?.map((a) => <p key={a.id} role="status" className="banner">{a.text}</p>)}
@@ -200,6 +207,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
         </Routes>
       </main>
     </div>
+    </MeContext.Provider>
   );
 }
 
@@ -207,6 +215,7 @@ export function Gate() {
   const qc = useQueryClient();
   const { data: me, isLoading, error } = useQuery({
     queryKey: ["me"], queryFn: () => get<Me>("/api/auth/me/"), retry: false,
+    refetchOnWindowFocus: true,
   });
   if (me?.branding) applyBranding(me.branding);
   if (isLoading) return <p>Loading…</p>;
@@ -235,7 +244,15 @@ export function Gate() {
 }
 
 export default function App() {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 5000 } } }));
+  // A refused action (403) means the person's rights or the farm's state changed: reload "me" so
+  // the banner and the disabled buttons catch up. What was typed stays in the form.
+  const [client] = useState(() => {
+    const c: QueryClient = new QueryClient({
+      defaultOptions: { queries: { staleTime: 5000 } },
+      mutationCache: new MutationCache({ onError: (e) => { if (e instanceof ApiError && e.status === 403) c.invalidateQueries({ queryKey: ["me"] }); } }),
+    });
+    return c;
+  });
   return (
     <QueryClientProvider client={client}>
       <BrowserRouter><Gate /></BrowserRouter>

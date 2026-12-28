@@ -91,4 +91,8 @@ export const requirements: Requirement[] = [
   { id: "FR-ANN", title: "Operator announcements shown as a line on the farm's screens", milestone: "M9", status: "done" },
   { id: "FR-U-10b", title: "Client address behind our own proxies (TRUSTED_PROXY_COUNT), forged headers ignored", milestone: "M9", status: "done" },
   { id: "FR-U-11", title: "Two-step sign-in with an authenticator app and backup codes; required for the Owner when the plan says so", milestone: "M9", status: "done" },
+  { id: "FR-UI-1", title: "Gates in one place: useCan, useFeature, useWritable, Gated; every save/approve/add button disabled with a reason while the farm is read-only", milestone: "M11", status: "done" },
+  { id: "FR-UI-2", title: "One banner at a time by priority (read-only, overdue, trial ending); dismissible for the day except the first two", milestone: "M11", status: "done" },
+  { id: "FR-UI-3", title: "Subscription page: state badge, seat meter, empty states, cancel through a named confirm dialog", milestone: "M11", status: "done" },
+  { id: "FR-UI-4", title: "A refused action (403) or a tab regaining focus reloads the farm context so banner and buttons catch up", milestone: "M11", status: "done" },
 ];

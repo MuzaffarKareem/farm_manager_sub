@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -45,7 +46,7 @@ export default function Partners({ me }: { me: Me }) {
       <div className="row">
         <label>Name<input value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label>Phone<input value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
-        <button disabled={!name.trim()} onClick={add}>Add partner</button>
+        <WriteButton disabled={!name.trim()} onClick={add}>Add partner</WriteButton>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       <p><Link to="/profit">Profit allocation and shares</Link>{me.role === "owner" ? "" : " (the Owner enters allocations)"}</p>

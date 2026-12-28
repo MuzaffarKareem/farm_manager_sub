@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -60,7 +61,7 @@ export default function PartnerDetail({ me }: { me: Me }) {
                 {accountOptions(accounts.data, (a) => a.holds_cash).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </label>
-            <button disabled={!from} onClick={settle}>Settle custody</button>
+            <WriteButton disabled={!from} onClick={settle}>Settle custody</WriteButton>
           </div>
         </div>
       )}

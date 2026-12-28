@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { within, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
@@ -175,11 +175,13 @@ test("the Owner sees the plan, people and invoices, and can cancel after confirm
       payments: [{ invoice: "SINV-000001", kind: "payment", amount: "80.00", paid_on: "2026-01-02", method: "Bank transfer", reference: "TX1" }] }), { status: 200 });
   }));
   wrap(<SubscriptionPage />);
-  expect(await screen.findByText(/People: 3 of 6/)).toBeInTheDocument();
+  expect(await screen.findByText(/3 of 6 people used/)).toBeInTheDocument();
   expect(screen.getAllByRole("cell", { name: "SINV-000001" })).toHaveLength(2);
   expect(screen.getByText("Purchases on credit")).toBeInTheDocument();
   expect(screen.queryByText("Custom roles")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Cancel subscription" }));
+  expect(sent.some((s) => s.url === "/api/subscription/cancel/")).toBe(false);
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel subscription" }));
   await waitFor(() => expect(sent.some((s) => s.url === "/api/subscription/cancel/")).toBe(true));
   expect(JSON.parse(sent.find((s) => s.url === "/api/subscription/cancel/")!.body!)).toEqual({ confirm: true });
 });

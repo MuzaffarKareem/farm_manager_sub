@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError, Me, api, get, newKey } from "../api";
@@ -83,7 +84,7 @@ export default function CreditNotes({ me }: { me: Me }) {
             <p>Credit: <strong>{money(fromCents(goodsTotal))}</strong></p>
           </>
         )}
-        <button type="button" data-save disabled={!valid} onClick={save}>{me.role === "owner" ? "Save and approve" : "Save for approval"}</button>
+        <WriteButton type="button" data-save disabled={!valid} onClick={save}>{me.role === "owner" ? "Save and approve" : "Save for approval"}</WriteButton>
         {done && <p role="status">{done}</p>}
         {error && <p role="alert" className="error">{error}</p>}
       </form>

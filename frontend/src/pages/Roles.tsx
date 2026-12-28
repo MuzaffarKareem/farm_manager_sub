@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError, Me, api, can, get, hasFeature } from "../api";
@@ -85,7 +86,7 @@ export default function Roles({ me }: { me: Me }) {
               ))}
             </tbody>
           </table>
-          <button disabled={name.trim().length < 2} onClick={save}>Save role</button>{" "}
+          <WriteButton disabled={name.trim().length < 2} onClick={save}>Save role</WriteButton>{" "}
           <button className="secondary" onClick={() => setEditing(null)}>Cancel</button>
         </div>
       )}

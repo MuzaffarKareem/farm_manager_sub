@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -57,7 +58,7 @@ export default function Vendors({ me }: { me: Me }) {
         <label>Phone<input value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
         <label>Owed at start (optional)<input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} /></label>
         <label>As of<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-        <button disabled={!name.trim()} onClick={add}>Add vendor</button>
+        <WriteButton disabled={!name.trim()} onClick={add}>Add vendor</WriteButton>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
     </section>

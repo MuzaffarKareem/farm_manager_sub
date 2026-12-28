@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -95,7 +96,7 @@ export default function ReturnForm({ me }: { me: Me }) {
         {problem && <p className="error">{problem}</p>}
         {done && <p role="status">{done}</p>}
         {error && <p role="alert" className="error">{error}</p>}
-        <button type="button" data-save disabled={problem !== null} onClick={save}>{me.role === "owner" ? "Save and approve" : "Save for approval"}</button>
+        <WriteButton type="button" data-save disabled={problem !== null} onClick={save}>{me.role === "owner" ? "Save and approve" : "Save for approval"}</WriteButton>
       </form>
     </section>
   );

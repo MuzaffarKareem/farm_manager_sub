@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -61,7 +62,7 @@ export default function CashBank({ me }: { me: Me }) {
       </table>
       <div className="row" style={{ marginTop: 8 }}>
         <label>New bank account<input value={bank} onChange={(e) => setBank(e.target.value)} /></label>
-        <button disabled={!bank.trim()} onClick={addBank}>Add bank</button>
+        <WriteButton disabled={!bank.trim()} onClick={addBank}>Add bank</WriteButton>
         <Link to="/cash/count">Count the cash</Link>
       </div>
 

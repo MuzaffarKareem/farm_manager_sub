@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError, Me, api, get, newKey } from "../api";
@@ -87,7 +88,7 @@ export default function CashCount({ me }: { me: Me }) {
           <div className="tile">Books say<br /><strong>{cash ? money(cash.balance) : "—"}</strong></div>
           <div className={`tile${diff ? " bad" : ""}`}>Difference<br /><strong>{diff === null ? "—" : money(fromCents(diff))}</strong></div>
         </div>
-        <button type="button" data-save disabled={counted === null || !cash} onClick={save}>Save count</button>
+        <WriteButton type="button" data-save disabled={counted === null || !cash} onClick={save}>Save count</WriteButton>
         {counted === null && <p className="error">Notes are whole numbers; coins are an amount.</p>}
         {done && <p role="status">{done}</p>}
         {error && <p role="alert" className="error">{error}</p>}
@@ -100,7 +101,7 @@ export default function CashCount({ me }: { me: Me }) {
             <tr key={c.id}>
               <td>{c.count_date}</td><td className="num">{money(c.counted_total)}</td><td className="num">{money(c.books_total)}</td>
               <td className="num"><Amount value={c.difference} /></td><td>{c.memo}</td>
-              <td>{Number(c.difference) !== 0 && <button className="secondary" onClick={() => adjust(c)}>Adjust the books</button>}</td>
+              <td>{Number(c.difference) !== 0 && <WriteButton className="secondary" onClick={() => adjust(c)}>Adjust the books</WriteButton>}</td>
             </tr>
           ))}
         </tbody>

@@ -301,3 +301,21 @@ main.auth form > label { margin-bottom:0; }
   .shell nav { padding-top:var(--s2); }
   .shell nav .nav-group:first-of-type { padding-top:var(--s3); }
 }
+
+/* Design: gates, badges, seat meter, empty state, dialog */
+.gated-fieldset { border:0; padding:0; margin:0; min-width:0; display:inline; }
+.gated-off { opacity:.6; cursor:not-allowed; }
+button:disabled[title="Read-only until the subscription is paid."] { cursor:not-allowed; }
+.badge { display:inline-block; padding:2px var(--s3); border-radius:999px; font-size:var(--text-sm, 13px); font-weight:600; border:1px solid transparent; }
+.badge.built { background:var(--accent-soft); color:var(--accent-strong); }
+.badge.progress { background:var(--warn-soft, #fdf3d8); color:var(--warn, #7a5200); }
+.badge.progress.strong { font-weight:700; border-color:currentColor; }
+.badge.error { background:var(--bad-soft); color:var(--bad); }
+.badge.planned { background:var(--surface-2, #eee); color:var(--muted, #555); }
+.seat-meter { display:grid; gap:var(--s2); margin:var(--s3) 0; }
+.seat-meter progress { width:100%; height:10px; }
+.empty { padding:var(--s5, 24px); text-align:center; border:1px dashed var(--line); border-radius:var(--radius-sm); color:var(--muted, #555); }
+.dialog-back { position:fixed; inset:0; background:rgba(0,0,0,.45); display:grid; place-items:center; z-index:50; padding:var(--s4); }
+.dialog { max-width:30rem; width:100%; }
+.banner-x { margin-left:var(--s3); padding:2px var(--s3); font-size:12px; }
+@media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }

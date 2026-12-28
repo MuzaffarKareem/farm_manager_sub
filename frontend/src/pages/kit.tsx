@@ -1,3 +1,4 @@
+import { WriteButton } from "../lib/gates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
 import { ApiError, Me, api, get, newKey } from "../api";
@@ -77,7 +78,7 @@ export function DocForm({ fields, url, me, label, build, onSaved }: {
             <input type="checkbox" checked={approveNow} onChange={(e) => setApproveNow(e.target.checked)} /> Approve now
           </label>
         )}
-        <button type="button" data-save disabled={missing || busy} onClick={save}>{label}</button>
+        <WriteButton type="button" data-save disabled={missing || busy} onClick={save}>{label}</WriteButton>
       </div>
       {done && <p role="status">{done}</p>}
       {error && <p role="alert" className="error">{error}</p>}
@@ -110,7 +111,7 @@ export function EditPending({ url, onDone, noAmount }: { url: string; onDone: ()
     catch (e) { setError(e instanceof Error ? e.message : "Could not change."); }
   }
   return <>
-    <button className="secondary" onClick={edit}>Edit</button>
+    <WriteButton className="secondary" onClick={edit}>Edit</WriteButton>
     {error && <span role="alert" className="error"> {error}</span>}
   </>;
 }

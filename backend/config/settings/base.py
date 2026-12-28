@@ -25,6 +25,15 @@ TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=0)
 SIGNIN_MAX_FAILURES = env.int("SIGNIN_MAX_FAILURES", default=5)
 SIGNIN_WINDOW_MINUTES = env.int("SIGNIN_WINDOW_MINUTES", default=15)
 
+# Throttling (apps/core/throttles.py): a signed-in person, and any one address, per period.
+THROTTLE_USER_RATE = env("THROTTLE_USER_RATE", default="600/min")
+THROTTLE_ADDRESS_RATE = env("THROTTLE_ADDRESS_RATE", default="1200/min")
+if env("CACHE_URL", default=""):
+    CACHES = {"default": env.cache("CACHE_URL")}
+
+# Terms and privacy texts the operator supplies as plain files (apps/core/legal.py).
+LEGAL_DIR = env("LEGAL_DIR", default=str(BASE_DIR / "legal"))
+
 PLATFORM_HOSTS = env.list("PLATFORM_HOSTS", default=["platform.localhost"])
 # Farms live at <label>.<suffix> (SRS 19.4). The suffix is the operator's wildcard domain.
 FARM_DOMAIN_SUFFIX = env("FARM_DOMAIN_SUFFIX", default="localhost")
@@ -129,6 +138,10 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "apps.core.throttles.SignedInThrottle",
+        "apps.core.throttles.AddressThrottle",
+    ],
 }
 
 LANGUAGE_CODE = "en"

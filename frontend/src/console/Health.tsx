@@ -23,7 +23,7 @@ export default function Health() {
       <div className="card">
         <p>Last database change: {d.last_migration ?? "none"} {d.last_migration_at?.slice(0, 16).replace("T", " ")}</p>
         <p>Farms by state: {Object.entries(d.farms_by_state).map(([k, n]) => `${k} ${n}`).join(", ") || "none"}</p>
-        <p>Last backup: {d.last_backup ?? d.backup_note}</p>
+        <p>Last backup: {d.last_backup ? `${d.last_backup.slice(0, 16).replace("T", " ")} (${d.backup_note})` : d.backup_note}</p>
       </div>
     </div>
   );

@@ -85,3 +85,19 @@ class DomainRequest(models.Model):
 
     def __str__(self) -> str:
         return f"{self.host} ({self.status})"
+
+
+class BackupRun(models.Model):
+    """One backup the operator's script says it made (``manage.py record_backup``). The app cannot
+    see the file; this row is what the health page shows as "last backup"."""
+
+    at = models.DateTimeField(auto_now_add=True)
+    size_bytes = models.BigIntegerField(default=0)
+    checksum = models.CharField(max_length=64, blank=True)
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["-at"], name="backuprun_at_idx")]
+
+    def __str__(self) -> str:
+        return f"backup {self.at:%Y-%m-%d %H:%M}"

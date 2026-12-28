@@ -173,3 +173,6 @@ td.actions { min-width: 12rem; }
 .swatch input { width: auto; min-height: 0; }
 .swatch .dot { width: 20px; height: 20px; border-radius: 50%; display: inline-block; flex: none; }
 @media print { .brand-logo { height: 56px; } }
+
+.legal { margin-top: var(--s5); font-size: var(--fs-sm); }
+.legal pre { white-space: pre-wrap; max-height: 16rem; overflow: auto; background: var(--zebra); padding: var(--s3); border-radius: var(--radius-sm); }

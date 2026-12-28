@@ -165,3 +165,10 @@ def dynamic_allowed_hosts(settings: Any) -> None:
 
     settings.ALLOWED_HOSTS = DynamicAllowedHosts(list(settings.ALLOWED_HOSTS))
     forget()
+
+
+@pytest.fixture(autouse=True)
+def clear_throttle_cache() -> None:
+    from django.core.cache import cache
+
+    cache.clear()

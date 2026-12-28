@@ -29,7 +29,7 @@ function server(opts: { signedIn: boolean; sent?: Sent[]; extra?: Record<string,
       "/api/platform/plans/": [{ id: 1, code: "standard", name: "Standard", period_days: 30, grace_days: 14, max_people: 5, is_active: true, features: { purchases: "on" } }],
       "/api/platform/invoices/": [{ id: 3, number: "SI-0001", farm_id: 7, farm: "Alpha Farm", kind: "invoice", plan: "Standard", amount: "100.00", due_date: "2027-01-15", for: null, outstanding: "100.00", created_at: "x" }],
       "/api/platform/payments/": [],
-      "/api/platform/health/": { database: "ok", last_migration: "console.0001_console", last_migration_at: "2026-12-26T10:00:00Z", farms: 1, farms_by_state: { trial: 1 }, open_support_grants: 0, server_errors_24h: 2, server_errors_1h: 1, last_backup: null, backup_note: "Backups are set up in M10." },
+      "/api/platform/health/": { database: "ok", last_migration: "console.0001_console", last_migration_at: "2026-12-26T10:00:00Z", farms: 1, farms_by_state: { trial: 1 }, open_support_grants: 0, server_errors_24h: 2, server_errors_1h: 1, last_backup: null, backup_note: "No backup recorded yet. Run record_backup after each backup (docs/DEPLOYMENT.md)." },
       "/api/platform/audit/": { rows: [{ id: 1, at: "2026-12-26T10:00:00", actor: "ops1", action: "farm.provisioned", farm: "Alpha Farm", before: null, after: { address: "alpha" } }], page: 1, pages: 1, total: 1 },
       "/api/platform/support/": [], "/api/platform/announcements/": [],
       ...opts.extra,
@@ -140,7 +140,7 @@ test("plans, billing, platform log and health screens render and post", async ()
   expect(await screen.findByText("farm.provisioned")).toBeInTheDocument();
 
   await userEvent.click(screen.getByRole("tab", { name: "Health" }));
-  expect(await screen.findByText(/Backups are set up in M10/)).toBeInTheDocument();
+  expect(await screen.findByText(/No backup recorded yet/)).toBeInTheDocument();
 });
 
 test("sign out returns to the sign-in form", async () => {

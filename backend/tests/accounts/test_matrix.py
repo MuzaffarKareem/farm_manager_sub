@@ -33,6 +33,7 @@ UNGUARDED = ("health/", "api/auth/")  # public or session routes, tested with si
 EXPECTED: dict[str, tuple[str, str | None]] = {
     "api/approvals/<str:doc_type>/<int:pk>/<str:action>/": ("approvals.decide", None),
     "api/branding/": ("settings.branding", None),
+    "api/export/": ("data.export", None),
     "api/onboarding/checklist/": ("users.manage", None),
     "api/onboarding/checklist/skip/": ("users.manage", None),
     "api/onboarding/domain/": ("settings.branding", None),

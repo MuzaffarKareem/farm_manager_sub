@@ -10,7 +10,13 @@ Acceptance (SRS section 23): "Template equals seeded data; a new farm reaches Ba
 
 ## Final gate
 
-FULL_RUN_PLACEHOLDER
+| Check | Result |
+|---|---|
+| Full backend run, restricted login (taken after the M10a to M10e code was in) | **836 passed** (1 h 52 min on a busy machine); the operator-command test added afterwards also passes |
+| `ruff check`, `ruff format`, `mypy` | clean (285 files) |
+| `makemigrations --check`, `setup_db_roles --grants-only`, `check_rls`, `check_template` | clean |
+| Front end: `tsc`, `vitest`, `vite build` | clean, 96 tests passed, build OK |
+| Secrets | none committed |
 
 ## What M9 built
 

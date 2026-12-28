@@ -37,7 +37,7 @@ from apps.subscriptions.models import (
 )
 
 from . import domains, lockout
-from .models import Announcement, DomainRequest, ServerError
+from .models import Announcement, BackupRun, DomainRequest, ServerError
 
 BAD_LOGIN = {"detail": "Wrong login name or password."}
 _DUMMY = Person()
@@ -604,6 +604,7 @@ def health(request: Request) -> Response:
         by_state[state] = by_state.get(state, 0) + 1
     with connection.cursor() as cur:
         cur.execute("SELECT 1")
+    backup = BackupRun.objects.order_by("-at").first()
     day_ago = now - datetime.timedelta(hours=24)
     errors = ServerError.objects.filter(at__gte=day_ago).aggregate(
         total=Count("id"), recent=Count("id", filter=Q(at__gte=now - datetime.timedelta(hours=1)))
@@ -620,7 +621,14 @@ def health(request: Request) -> Response:
             ).count(),
             "server_errors_24h": errors["total"],
             "server_errors_1h": errors["recent"],
-            "last_backup": None,  # M10 supplies this; "not set up yet" until then
-            "backup_note": "Backups are set up in M10.",
+            "last_backup": _day(backup.at) if backup else None,
+            "last_backup_size": backup.size_bytes if backup else None,
+            "backup_note": (
+                "No backup recorded yet. Run record_backup after each backup (docs/DEPLOYMENT.md)."
+                if backup is None
+                else "A backup is older than 36 hours."
+                if now - backup.at > datetime.timedelta(hours=36)
+                else "Backup is recent."
+            ),
         }
     )

@@ -405,6 +405,7 @@ def test_health_summarises_the_platform(ops: Client, farm: Farm) -> None:
     assert h["database"] == "ok" and h["farms"] == 1 and h["farms_by_state"] == {"trial": 1}
     assert h["last_migration"] and h["server_errors_24h"] == 1 and h["server_errors_1h"] == 1
     assert h["last_backup"] is None and h["open_support_grants"] == 0
+    assert "No backup recorded" in h["backup_note"]
 
 
 def test_server_errors_are_counted_without_bodies() -> None:
@@ -454,3 +455,28 @@ def test_every_route_works_with_no_farm_selected_and_sees_no_farm_rows(
     assert {r["name"] for r in get(ops, "/api/platform/farms/").json()} == {"Alpha Farm", f2.name}
     for url in GET_URLS:
         assert get(ops, url).status_code == 200, url
+
+
+def test_record_backup_feeds_the_health_page(ops: Client, tmp_path: Path) -> None:
+    from io import StringIO
+
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+
+    from apps.console.models import BackupRun
+
+    f = tmp_path / "dump.sql"
+    f.write_bytes(b"-- dump --\n" * 50)
+    out = StringIO()
+    call_command("record_backup", file=str(f), note="copied to D:/usb", stdout=out)
+    assert "Backup recorded" in out.getvalue()
+    h = get(ops, "/api/platform/health/").json()
+    assert h["last_backup"] and h["last_backup_size"] == f.stat().st_size
+    assert h["backup_note"] == "Backup is recent."
+    BackupRun.objects.update(at=timezone.now() - datetime.timedelta(hours=48))
+    assert "older than 36 hours" in get(ops, "/api/platform/health/").json()["backup_note"]
+    empty = tmp_path / "empty.sql"
+    empty.write_bytes(b"")
+    with pytest.raises(CommandError, match="missing or empty"):
+        call_command("record_backup", file=str(empty), stdout=StringIO())
+    assert BackupRun.objects.count() == 1

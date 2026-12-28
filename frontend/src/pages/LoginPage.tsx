@@ -5,6 +5,7 @@ import { applyBranding } from "../lib/brand";
 export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   const [farmName, setFarmName] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
+  const [legal, setLegal] = useState<{ terms: string | null; privacy: string | null }>({ terms: null, privacy: null });
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [keep, setKeep] = useState(false);
@@ -16,6 +17,7 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    fetch("/api/auth/legal/").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setLegal(d); }).catch(() => undefined);
     getFarm().then((f) => {
       setFarmName(f.name);
       setLogo(f.logo ?? null);
@@ -75,6 +77,12 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
         <button type="submit">Sign in</button>
         <p><button type="button" className="secondary" onClick={() => { setJoining(true); setError(null); setNotice(null); }}>I have an invitation code</button></p>
       </form>
+      )}
+      {(legal.terms || legal.privacy) && (
+        <footer className="legal">
+          {legal.terms && <details><summary>Terms of use</summary><pre>{legal.terms}</pre></details>}
+          {legal.privacy && <details><summary>Privacy notice</summary><pre>{legal.privacy}</pre></details>}
+        </footer>
       )}
     </main>
   );

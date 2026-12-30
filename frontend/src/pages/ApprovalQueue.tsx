@@ -30,6 +30,7 @@ export default function ApprovalQueue({ me }: { me: Me }) {
   return (
     <section>
       <h1>Approvals</h1>
+      <p className="page-sub muted">Entries waiting for someone to approve them.</p>
       {!isOwner && <p>Only the Owner can approve or reject. You can see what is waiting.</p>}
       {error && <p role="alert" className="error">{error}</p>}
       {queue.data?.length === 0 && <p>Nothing is waiting for approval.</p>}

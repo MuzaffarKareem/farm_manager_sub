@@ -90,6 +90,7 @@ def create_invoice(
     periods: Any = 1,
     due_date: datetime.date | None = None,
     memo: str = "",
+    period_start: datetime.datetime | None = None,
 ) -> SubscriptionInvoice:
     farm = _farm(farm)
     try:
@@ -112,6 +113,7 @@ def create_invoice(
         periods=count,
         amount=_money(amount),
         due_date=due_date,
+        period_start=period_start,
         memo=memo.strip()[:255],
         created_by=actor if getattr(actor, "pk", None) else None,
     )

@@ -25,6 +25,7 @@ export default function Invoices() {
   return (
     <section>
       <h1>Invoices</h1>
+      <p className="page-sub muted">Sales invoices, what was paid and what is still owed.</p>
       <div className="row">
         <label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>

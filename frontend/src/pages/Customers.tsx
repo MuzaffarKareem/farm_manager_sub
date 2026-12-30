@@ -47,6 +47,7 @@ export default function Customers() {
   return (
     <section>
       <h1>Customers</h1>
+      <p className="page-sub muted">Who buys from the farm, their balances and credit limits.</p>
       {error && <p role="alert" className="error">{error}</p>}
       {warn && <p role="status">{warn}</p>}
       <form key={edit?.id ?? "new"} onSubmit={submit} className="card row">

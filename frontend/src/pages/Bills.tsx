@@ -26,6 +26,7 @@ export default function Bills() {
   return (
     <section>
       <h1>Purchase bills</h1>
+      <p className="page-sub muted">Bills from vendors for feed, medicine and other supplies.</p>
       <p><Link to="/bills/new"><button>New bill</button></Link></p>
       <div className="row">
         <label>Vendor

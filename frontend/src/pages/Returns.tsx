@@ -12,6 +12,7 @@ export default function Returns() {
   return (
     <section>
       <h1>Sales returns</h1>
+      <p className="page-sub muted">Goods customers sent back and the credit given.</p>
       <p>A return is made from the invoice it belongs to: open the invoice and choose "Return goods".</p>
       {list.data && <p>{list.data.count} returns · total {money(list.data.total)}</p>}
       <table>

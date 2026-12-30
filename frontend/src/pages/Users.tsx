@@ -64,6 +64,7 @@ export default function Users({ me }: { me: Me }) {
   return (
     <section>
       <h1>People</h1>
+      <p className="page-sub muted">Who can sign in and what they can do.</p>
       <table>
         <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Partner</th><th>Status</th>{manage && <th />}</tr></thead>
         <tbody>

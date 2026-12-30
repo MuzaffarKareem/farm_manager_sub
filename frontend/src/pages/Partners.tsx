@@ -25,6 +25,7 @@ export default function Partners({ me }: { me: Me }) {
   return (
     <section>
       <h1>Partners</h1>
+      <p className="page-sub muted">Partners, their custody balances and shares.</p>
       {list.data && list.data.flagged > 0 && <p role="status" className="error">{list.data.flagged} partner(s) have a red flag below.</p>}
       <table>
         <thead>

@@ -17,6 +17,13 @@ class Plan(models.Model):
     )
     grace_days = models.PositiveIntegerField(default=14)
     max_people = models.PositiveIntegerField()
+    price = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Per period; empty means the daily job never bills this plan",
+    )
     is_active = models.BooleanField(default=True)
     sort = models.PositiveIntegerField(default=0)
 
@@ -58,6 +65,9 @@ class Subscription(models.Model):
 
     farm = models.OneToOneField("farms.Farm", on_delete=models.PROTECT, related_name="subscription")
     plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name="+")
+    next_plan = models.ForeignKey(
+        Plan, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
     state = models.CharField(max_length=12, choices=STATES)
     trial_ends_at = models.DateTimeField(null=True, blank=True)
     period_start = models.DateTimeField(null=True, blank=True)
@@ -130,6 +140,9 @@ class SubscriptionInvoice(models.Model):
     periods = models.PositiveIntegerField(default=1)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     due_date = models.DateField(null=True, blank=True)
+    period_start = models.DateTimeField(
+        null=True, blank=True, help_text="The period a renewal bill is for"
+    )
     memo = models.CharField(max_length=255, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
@@ -199,3 +212,16 @@ class SubscriptionPayment(models.Model):
 
     def __str__(self) -> str:
         return f"{self.kind} {self.amount} for {self.invoice_id}"
+
+
+class PlatformSetting(models.Model):
+    """One row (pk 1): what the operator decides for every farm's bill. Data, never code."""
+
+    invoice_lead_days = models.PositiveIntegerField(default=7)
+    currency = models.CharField(max_length=12, blank=True)
+    pay_instructions = models.TextField(blank=True, max_length=2000)
+    seller_name = models.CharField(max_length=120, blank=True)
+    seller_details = models.TextField(blank=True, max_length=1000)
+
+    def __str__(self) -> str:
+        return "platform settings"

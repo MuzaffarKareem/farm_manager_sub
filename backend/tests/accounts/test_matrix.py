@@ -133,6 +133,7 @@ EXPECTED.update(
         "api/subscription/": ("subscription.manage", None),
         "api/subscription/cancel/": ("subscription.manage", None),
         "api/subscription/keep/": ("subscription.manage", None),
+        "api/subscription/plan/": ("subscription.manage", None),
         "api/support/allow/": ("users.manage", None),
         "api/support/end/": ("users.manage", None),
         "api/invitations/": ("users.view", "users.manage"),

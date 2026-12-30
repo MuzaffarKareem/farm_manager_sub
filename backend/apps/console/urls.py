@@ -15,6 +15,7 @@ urlpatterns = [
     path("two-step/disable/", api.two_step_disable),
     path("farms/", api.farms),
     path("farms/<int:pk>/<str:action>/", api.farm_action),
+    path("settings/", api.platform_setting),
     path("plans/", api.plans),
     path("plans/<int:pk>/", api.plan_detail),
     path("invoices/", api.invoices),

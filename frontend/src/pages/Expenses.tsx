@@ -51,6 +51,7 @@ export default function Expenses({ me }: { me: Me }) {
   return (
     <section>
       <h1>Expenses</h1>
+      <p className="page-sub muted">Everything the farm spends, by head.</p>
       {error && <p role="alert" className="error">{error}</p>}
       <DocForm me={me} url="/api/expenses/expenses/" label="Save expense"
         fields={[

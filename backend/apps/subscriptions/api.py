@@ -13,6 +13,7 @@ from apps.approvals.services import NotOwner, require_owner
 from apps.audit import services as audit
 from apps.core.api import body, handled
 
+from . import cycle
 from . import services as s
 from .summary import page
 
@@ -57,3 +58,15 @@ def cancel(request: Request) -> Response:
 @handled(s.SubscriptionError, NotOwner)
 def keep(request: Request) -> Response:
     return _change(request, s.keep, "subscription.keep")
+
+
+@api_view(["POST"])
+@permission_classes([GUARD])
+@handled(s.SubscriptionError, NotOwner)
+def plan(request: Request) -> Response:
+    code = str(body(request).get("plan", ""))
+
+    def choose(farm_id: int, *, actor: Any) -> None:
+        cycle.choose_plan(farm_id, code, actor=actor)
+
+    return _change(request, choose, "subscription.choose_plan")

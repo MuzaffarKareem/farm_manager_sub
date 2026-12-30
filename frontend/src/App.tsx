@@ -39,6 +39,7 @@ import { TwoStepCard } from "./lib/TwoStep";
 import AuditLog from "./pages/AuditLog";
 import Roles from "./pages/Roles";
 import SubscriptionPage from "./pages/Subscription";
+import SubscriptionInvoice from "./pages/SubscriptionInvoice";
 import SupportAccess from "./pages/SupportAccess";
 import Users from "./pages/Users";
 import Vendors from "./pages/Vendors";
@@ -83,13 +84,48 @@ export const MENU: MenuItem[] = [
 
 /** Menu headings: purely visual, so the links keep their order and names. */
 const GROUP: Record<string, string> = {
-  "/dashboard": "Overview", "/approvals": "Overview",
+  "/dashboard": "Today", "/approvals": "Today",
   "/invoices/new": "Sales", "/invoices": "Sales", "/payments": "Sales", "/customers": "Sales", "/returns": "Sales",
   "/bills/new": "Purchases", "/bills": "Purchases", "/vendor-payments": "Purchases", "/credit-notes": "Purchases",
   "/vendors": "Purchases", "/purchase-items": "Purchases",
   "/cash": "Money", "/expenses": "Money", "/money-in": "Money", "/partners": "Money", "/profit": "Money",
-  "/reports": "Records", "/audit": "Records",
+  "/reports": "Review", "/audit": "Review",
 };
+
+/** Menu icons (outline paths, 24px grid). Decorative only. */
+const ICONS: Record<string, string> = {
+  dashboard: "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z",
+  doc: "M6 2h9l5 5v15H6V2zm9 0v5h5M9 12h8M9 16h8M9 8h3",
+  card: "M3 6h18v12H3V6zm0 4h18M7 15h3",
+  back: "M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3",
+  people: "M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zm13 10v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8",
+  truck: "M1 4h14v12H1V4zm14 4h4l4 4v4h-8V8zM5.5 21a2.5 2.5 0 100-5 2.5 2.5 0 000 5zm13 0a2.5 2.5 0 100-5 2.5 2.5 0 000 5z",
+  cash: "M2 7h20v10H2V7zm10 7a2 2 0 100-4 2 2 0 000 4zM6 7v10M18 7v10",
+  coin: "M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6",
+  partner: "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zm8-1l2 2 4-4",
+  check: "M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9",
+  chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  egg: "M12 3c-4 0-7 6-7 11a7 7 0 0014 0c0-5-3-11-7-11z",
+  book: "M4 4h12a4 4 0 014 4v12H8a4 4 0 01-4-4V4zm4 4h8M8 12h8M8 16h5",
+  user: "M12 12a5 5 0 100-10 5 5 0 000 10zm-8 10a8 8 0 0116 0",
+  gear: "M12 15a3 3 0 100-6 3 3 0 000 6zm7.4-3a7.4 7.4 0 00-.1-1.3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 00-2.2-1.3L14.4 3h-4l-.4 2.4a7.5 7.5 0 00-2.2 1.3l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 000 2.6l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 002.2 1.3l.4 2.4h4l.4-2.4a7.5 7.5 0 002.2-1.3l2.4 1 2-3.4-2-1.6c.1-.4.1-.9.1-1.3z",
+  plus: "M12 5v14M5 12h14",
+  shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z",
+  sun: "M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+};
+const ICON_FOR: Record<string, string> = {
+  "/dashboard": "dashboard", "/approvals": "check", "/invoices/new": "plus", "/invoices": "doc", "/payments": "card",
+  "/customers": "people", "/returns": "back", "/bills/new": "plus", "/bills": "doc", "/vendor-payments": "card",
+  "/credit-notes": "back", "/vendors": "truck", "/purchase-items": "egg", "/cash": "cash", "/expenses": "coin",
+  "/money-in": "coin", "/partners": "partner", "/profit": "chart", "/reports": "chart", "/audit": "book",
+  "/users": "user", "/roles": "shield", "/support": "shield",
+};
+function Icon({ name }: { name?: string }) {
+  return (
+    <svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name ?? "gear"]} /></svg>
+  );
+}
 
 function useTheme() {
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") ?? "light");
@@ -105,12 +141,22 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
   const [menuOpen, setMenuOpen] = useState(false);
   const readOnly = !isWritable(me);
   const banner = pickBanner(me);
+  const newInvoice = MENU.find((m) => m.to === "/invoices/new");
+  const canNew = !readOnly && !!newInvoice && can(me, newInvoice.code);
   const [, bump] = useState(0);
   const farms = useQuery({ queryKey: ["my-farms"], queryFn: () => get<FarmLink[]>("/api/auth/farms/") });
   useEffect(() => { document.title = me.farm; }, [me.farm]);
   return (
     <MeContext.Provider value={me}>
     <div className="shell">
+      <header className="topbar">
+        <span className="topbar-date">{new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</span>
+        <div className="topbar-user">
+          {canNew && <NavLink to="/invoices/new" className="button topbar-new"><Icon name="plus" />New</NavLink>}
+          <button type="button" className="icon-button" aria-label="Switch theme" title="Switch theme" onClick={toggle}><Icon name="sun" /></button>
+          <span className="avatar" aria-hidden="true">{me.farm_username.trim().charAt(0).toUpperCase()}</span>
+        </div>
+      </header>
       {me.support && (
         <p role="status" className="banner warn">
           Support session: {me.support.operator} is looking at this farm, read-only, until {new Date(me.support.ends_at).toLocaleString()}.
@@ -135,29 +181,36 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           </p>
         )}
         {MENU.filter((m) => can(me, m.code) && (!m.feature || hasFeature(me, m.feature))).map((m, i, all) => {
-          const group = GROUP[m.to] ?? "Farm settings";
-          const heading = i === 0 || group !== (GROUP[all[i - 1].to] ?? "Farm settings")
+          const group = GROUP[m.to] ?? "Settings";
+          const heading = i === 0 || group !== (GROUP[all[i - 1].to] ?? "Settings")
             ? <span key={`g-${m.to}`} className="nav-group" aria-hidden="true">{group}</span> : null;
           return (
             <Fragment key={m.to}>
               {heading}
               {readOnly && m.to.endsWith("/new")
-                ? <span className="disabled" aria-disabled="true" title="This farm is read-only">{m.label}</span>
-                : <NavLink to={m.to} end={m.to === "/invoices" || m.to === "/partners" || m.to === "/bills"}>{m.label}</NavLink>}
+                ? <span className="disabled" aria-disabled="true" title="This farm is read-only"><Icon name={ICON_FOR[m.to]} />{m.label}</span>
+                : <NavLink to={m.to} end={m.to === "/invoices" || m.to === "/partners" || m.to === "/bills"}><Icon name={ICON_FOR[m.to]} />{m.label}</NavLink>}
             </Fragment>
           );
         })}
         <div className="nav-foot">
           <span className="nav-group" aria-hidden="true">Your account</span>
-          <NavLink to="/password">Change my password</NavLink>
-          <NavLink to="/two-step">Two-step sign-in</NavLink>
-          <NavLink to="/join-farm">Join another farm</NavLink>
+          <NavLink to="/password"><Icon name="shield" />Change my password</NavLink>
+          <NavLink to="/two-step"><Icon name="shield" />Two-step sign-in</NavLink>
+          <NavLink to="/join-farm"><Icon name="plus" />Join another farm</NavLink>
           <button className="secondary" onClick={toggle}>{theme === "light" ? "Dark mode" : "Light mode"}</button>
           <button className="secondary" onClick={async () => { await signOut(); onSignedOut(); }}>
             Sign out ({me.farm_username})
           </button>
         </div>
       </nav>
+      <div role="navigation" className="bottom-nav no-print" aria-label="Quick links">
+        <NavLink to="/dashboard" aria-label="Quick link: Home"><Icon name="dashboard" /><span>Home</span></NavLink>
+        {can(me, "sales.view") && <NavLink to="/invoices" end aria-label="Quick link: Invoices"><Icon name="doc" /><span>Invoices</span></NavLink>}
+        {canNew && <NavLink to="/invoices/new" className="fab" aria-label="Quick link: New invoice"><Icon name="plus" /><span>New</span></NavLink>}
+        {can(me, "payments.view") && <NavLink to="/payments" aria-label="Quick link: Payments"><Icon name="card" /><span>Payments</span></NavLink>}
+        <button type="button" className="more" aria-label="Quick link: More menu" onClick={() => { setMenuOpen(!menuOpen); window.scrollTo(0, 0); }}><Icon name="gear" /><span>More</span></button>
+      </div>
       <main className="content">
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -199,6 +252,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           <Route path="/roles" element={<Roles me={me} />} />
           <Route path="/audit" element={<AuditLog />} />
           <Route path="/subscription" element={<SubscriptionPage />} />
+          <Route path="/subscription/invoices/:number" element={<SubscriptionInvoice me={me} />} />
           <Route path="/support" element={<SupportAccess />} />
           <Route path="/password" element={<ChangePassword />} />
           <Route path="/two-step" element={<TwoStepCard base="/api/auth" required={!!me.two_step?.required} />} />

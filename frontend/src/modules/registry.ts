@@ -95,4 +95,5 @@ export const requirements: Requirement[] = [
   { id: "FR-UI-2", title: "One banner at a time by priority (read-only, overdue, trial ending); dismissible for the day except the first two", milestone: "M11", status: "done" },
   { id: "FR-UI-3", title: "Subscription page: state badge, seat meter, empty states, cancel through a named confirm dialog", milestone: "M11", status: "done" },
   { id: "FR-UI-4", title: "A refused action (403) or a tab regaining focus reloads the farm context so banner and buttons catch up", milestone: "M11", status: "done" },
+  { id: "FR-B8", title: "Renewal bills made by the daily job when the plan has a price; the Owner chooses a plan; How to pay and a printable bill", milestone: "M11", status: "done" },
 ];

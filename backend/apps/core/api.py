@@ -35,7 +35,12 @@ def handled(
                 # failed create-and-approve never leaves the just-created document behind.
                 with transaction.atomic():
                     return view(*args, **kwargs)
-            except (NotMember, NotWritable) as exc:
+            except NotWritable as exc:
+                return Response(
+                    {"detail": str(exc), "code": "farm_read_only"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            except NotMember as exc:
                 return Response({"detail": str(exc)}, status=status.HTTP_403_FORBIDDEN)
             except conflict as exc:
                 return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)

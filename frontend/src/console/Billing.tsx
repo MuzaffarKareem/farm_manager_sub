@@ -9,6 +9,34 @@ interface Payment { id: number; invoice: string; farm: string; kind: string; amo
 interface Plan { code: string; name: string }
 const today = () => new Date().toISOString().slice(0, 10);
 
+interface Settings { invoice_lead_days: number; currency: string; pay_instructions: string; seller_name: string; seller_details: string }
+
+function BillingSettings() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["platform-settings"], queryFn: () => get<Settings>("/api/platform/settings/") });
+  const [edit, setEdit] = useState<Settings | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const v = edit ?? q.data;
+  if (!v || v.invoice_lead_days === undefined) return null;
+  const set = (k: keyof Settings, value: string) => setEdit({ ...v, [k]: value });
+  async function save() {
+    try { await api("PUT", "/api/platform/settings/", v); setNote("Saved."); qc.invalidateQueries({ queryKey: ["platform-settings"] }); }
+    catch (e) { setNote(message(e)); }
+  }
+  return (
+    <div className="card" aria-label="Billing settings">
+      <h3>Billing settings</h3>
+      <label>Make renewal bills this many days early<input inputMode="numeric" value={v.invoice_lead_days} onChange={(e) => set("invoice_lead_days", e.target.value)} /></label>
+      <label>Currency label<input value={v.currency} onChange={(e) => set("currency", e.target.value)} /></label>
+      <label>How to pay (shown to the Owner)<textarea rows={3} value={v.pay_instructions} onChange={(e) => set("pay_instructions", e.target.value)} /></label>
+      <label>Your name on bills<input value={v.seller_name} onChange={(e) => set("seller_name", e.target.value)} /></label>
+      <label>Your details on bills<textarea rows={2} value={v.seller_details} onChange={(e) => set("seller_details", e.target.value)} /></label>
+      {note && <p role="status">{note}</p>}
+      <button onClick={save}>Save settings</button>
+    </div>
+  );
+}
+
 export default function Billing() {
   const qc = useQueryClient();
   const [overdue, setOverdue] = useState(false);
@@ -46,6 +74,7 @@ export default function Billing() {
 
   return (
     <div>
+      <BillingSettings />
       <div className="card" aria-label="New invoice">
         <h3>New invoice</h3>
         <label>Farm

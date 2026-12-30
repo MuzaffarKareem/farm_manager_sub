@@ -60,19 +60,34 @@ function DataTable({ t }: { t: Table }) {
 }
 
 /** The reports index: grouped by topic (SRS 16). */
+/** The list of reports, grouped by topic; it sits beside the report on every reports page. */
+function ReportMenu({ current, headings }: { current?: string; headings?: boolean }) {
+  return (
+    <nav className="report-list no-print" aria-label="All reports">
+      {TOPICS.map((t) => {
+        const list = REPORTS.filter((r) => r.topic === t);
+        return list.length === 0 ? null : (
+          <div key={t} className="report-topic">
+            {headings ? <h2>{t}</h2> : <span className="report-topic-label">{t}</span>}
+            <ul>{list.map((r) => (
+              <li key={r.key}><Link to={`/reports/${r.key}`} aria-current={r.key === current ? "page" : undefined} className={r.key === current ? "active" : ""}>{r.title}</Link></li>
+            ))}</ul>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function ReportsIndex() {
   return (
     <section>
       <h1>Reports</h1>
-      {TOPICS.map((t) => {
-        const list = REPORTS.filter((r) => r.topic === t);
-        return list.length === 0 ? null : (
-          <div key={t} className="card">
-            <h2>{t}</h2>
-            <ul>{list.map((r) => <li key={r.key}><Link to={`/reports/${r.key}`}>{r.title}</Link></li>)}</ul>
-          </div>
-        );
-      })}
+      <p className="muted">Essential reports and the dashboard, read-only.</p>
+      <div className="reports-layout index">
+        <ReportMenu headings />
+        <div className="card report-empty"><h3>Pick a report</h3><p className="muted">Choose one from the list to see it here, print it or download it as a spreadsheet.</p></div>
+      </div>
     </section>
   );
 }
@@ -115,6 +130,8 @@ export default function ReportPage({ me }: { me?: Me }) {
   });
   if (!def) return <p>Report not found.</p>;
   return (
+    <div className="reports-layout">
+    <ReportMenu current={key} />
     <section className="sheet report-sheet">
       <div className="row no-print">
         <label>Report
@@ -183,5 +200,6 @@ export default function ReportPage({ me }: { me?: Me }) {
         <div key={s.title}><h3>{s.title}</h3><DataTable t={s} /></div>
       ))}
     </section>
+    </div>
   );
 }

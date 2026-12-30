@@ -39,7 +39,7 @@ HTTPS only: secure cookies are on when `DEBUG` is off. Set the proxy to send `St
 
 | Job | Command | When |
 |---|---|---|
-| Subscription states | `python manage.py evaluate_subscriptions` | daily |
+| Subscription states and renewal bills | `python manage.py evaluate_subscriptions` | daily |
 | Backup | `pg_dump -Fc farm_ledger > dump`, then `python manage.py record_backup --file dump --note "<where copied>"` | daily |
 
 The health page of the console shows the last backup and warns after 36 hours.

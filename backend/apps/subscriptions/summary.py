@@ -9,9 +9,9 @@ from typing import Any
 
 from django.utils import timezone
 
-from . import billing
+from . import billing, cycle
 from . import services as s
-from .models import FarmUsage, Subscription, SubscriptionInvoice, SubscriptionPayment
+from .models import FarmUsage, Plan, Subscription, SubscriptionInvoice, SubscriptionPayment
 
 
 def _day(value: datetime.datetime | None) -> str | None:
@@ -31,7 +31,16 @@ def summary(farm_id: int, *, now: datetime.datetime | None = None) -> dict[str, 
     pay_by = None
     if state == s.PAST_DUE and sub.period_end:
         pay_by = _day(sub.period_end + datetime.timedelta(days=sub.plan.grace_days))
+    bills = cycle.open_bills(farm_id)
+    first = bills[0] if bills else None
     return {
+        "open_bill": {
+            "number": first.number,
+            "amount": f"{billing.outstanding(first):.2f}",
+            "due_date": first.due_date.isoformat() if first.due_date else None,
+        }
+        if first
+        else None,
         "state": state,
         "plan": sub.plan.name,
         "days_left": days_left,
@@ -49,6 +58,11 @@ def banner(info: dict[str, Any] | None, role: str) -> str | None:
         return "This farm has no subscription, so it is read-only."
     state = info["state"]
     owner = role == "owner"
+    bill = info.get("open_bill")
+    live = state in (s.TRIAL, s.ACTIVE)
+    if bill and owner and live and not info["cancel_pending"]:
+        due = f" by {bill['due_date']}" if bill["due_date"] else ""
+        return f"Please pay bill {bill['number']} ({bill['amount']}){due}."
     if state == s.TRIAL:
         left = info["days_left"]
         return f"Trial: {left} day{'s' if left != 1 else ''} left."
@@ -78,8 +92,26 @@ def page(farm_id: int, *, now: datetime.datetime | None = None) -> dict[str, Any
         "plan", "credit_for"
     )
     payments = SubscriptionPayment.objects.filter(farm_id=farm_id).select_related("invoice")
+    row = cycle.platform_settings()
+    sub = Subscription.objects.select_related("plan", "next_plan").filter(farm_id=farm_id).first()
+    plans = Plan.objects.filter(is_active=True, price__isnull=False).exclude(code="trial")
     return {
         **info,
+        "pay_instructions": row.pay_instructions,
+        "currency": row.currency,
+        "seller": {"name": row.seller_name, "details": row.seller_details},
+        "plan_code": sub.plan.code if sub else None,
+        "next_plan": sub.next_plan.name if sub and sub.next_plan else None,
+        "plans": [
+            {
+                "code": p.code,
+                "name": p.name,
+                "price": f"{p.price:.2f}",
+                "max_people": p.max_people,
+                "period_days": p.period_days,
+            }
+            for p in plans.order_by("sort")
+        ],
         "people": usage.people if usage else 0,
         "people_limit": seat_limit(farm_id),
         "waiting_invitations": open_invitations().count(),

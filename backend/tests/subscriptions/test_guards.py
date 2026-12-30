@@ -264,6 +264,7 @@ OPEN_WHEN_READ_ONLY = {
     "api/support/end/",
     "api/subscription/cancel/",
     "api/subscription/keep/",
+    "api/subscription/plan/",  # a lapsed farm must be able to choose a plan and be billed
 }
 
 

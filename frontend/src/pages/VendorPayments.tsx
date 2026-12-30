@@ -14,6 +14,7 @@ export default function VendorPayments({ me }: { me: Me }) {
   return (
     <section>
       <h1>Vendor payments</h1>
+      <p className="page-sub muted">Money paid to vendors against their bills.</p>
       <p>Paying a vendor is never an expense: it reduces what we owe them.</p>
       <DocForm me={me} url="/api/purchases/payments/" label="Save payment"
         fields={[

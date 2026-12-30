@@ -52,6 +52,7 @@ export default function Payments({ me }: { me?: import("../api").Me }) {
   return (
     <section>
       <h1>Payments received</h1>
+      <p className="page-sub muted">Money received from customers and how it was applied.</p>
       <form className="card" onKeyDown={enterMovesNext} onSubmit={(e) => e.preventDefault()}>
         <div className="row">
           <label>Customer

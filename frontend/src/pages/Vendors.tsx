@@ -37,6 +37,7 @@ export default function Vendors({ me }: { me: Me }) {
   return (
     <section>
       <h1>Vendors</h1>
+      <p className="page-sub muted">Who the farm buys from and what is owed to them.</p>
       <table>
         <thead><tr><th>Vendor</th><th>Phone</th><th className="num">We owe them</th><th /></tr></thead>
         <tbody>

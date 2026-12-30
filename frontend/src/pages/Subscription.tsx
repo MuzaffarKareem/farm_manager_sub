@@ -1,11 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { ApiError, api, get } from "../api";
 import { ConfirmDialog, EmptyState, SeatMeter, SubscriptionBadge } from "../lib/parts";
 
 interface Invoice { number: string; kind: string; plan: string; amount: string; due_date: string | null; for: string | null; outstanding: string | null; date: string | null }
 interface Payment { invoice: string; kind: string; amount: string; paid_on: string; method: string; reference: string }
+interface Plan { code: string; name: string; price: string; max_people: number; period_days: number }
 interface Page {
+  pay_instructions?: string; currency?: string; plan_code?: string | null; next_plan?: string | null; plans?: Plan[];
+  open_bill?: { number: string; amount: string; due_date: string | null } | null;
   state: string | null; plan?: string; days_left: number | null; paid_until: string | null; pay_by: string | null; cancel_pending: boolean;
   people: number; people_limit: number; waiting_invitations: number; features: Record<string, string>;
   invoices: Invoice[]; payments: Payment[];
@@ -19,6 +23,7 @@ export default function Subscription() {
   const page = useQuery({ queryKey: ["subscription"], queryFn: () => get<Page>("/api/subscription/") });
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [choosing, setChoosing] = useState<Plan | null>(null);
 
   async function call(path: string, body?: unknown) {
     try { await api("POST", path, body); setError(null); qc.invalidateQueries({ queryKey: ["subscription"] }); qc.invalidateQueries({ queryKey: ["me"] }); }
@@ -46,12 +51,40 @@ export default function Subscription() {
           onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); call("/api/subscription/cancel/", { confirm: true }); }} />}
         {error && <p role="alert" className="error">{error}</p>}
       </div>
+      {p.next_plan && <p role="status">From your next bill: {p.next_plan} plan.</p>}
+      {p.open_bill && p.pay_instructions && (
+        <div className="card" aria-label="How to pay">
+          <h2>How to pay</h2>
+          <p className="pre">{p.pay_instructions}</p>
+          <p>Quote {p.open_bill.number}: {p.currency} {p.open_bill.amount}{p.open_bill.due_date ? `, by ${p.open_bill.due_date}` : ""}.</p>
+        </div>
+      )}
+      {(p.plans?.length ?? 0) > 0 && (
+        <>
+          <h2>Plans</h2>
+          <div className="plan-cards">
+            {p.plans!.map((x) => (
+              <div className="card" key={x.code} aria-label={`Plan ${x.name}`}>
+                <h3>{x.name}</h3>
+                <p>{p.currency} {x.price} for {x.period_days} days. Up to {x.max_people} people.</p>
+                {x.code === p.plan_code && !p.next_plan
+                  ? <p><strong>Your plan</strong></p>
+                  : <button className="secondary" onClick={() => setChoosing(x)}>Choose {x.name}</button>}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {choosing && <ConfirmDialog title={`Switch to ${choosing.name}?`}
+        effect={p.state === "active" ? `It applies from your next bill (${p.currency ?? ""} ${choosing.price}). Nothing is charged now.` : `A bill for ${p.currency ?? ""} ${choosing.price} is made now. The plan starts when it is paid.`}
+        action={`Choose ${choosing.name}`} onCancel={() => setChoosing(null)}
+        onConfirm={() => { const code = choosing.code; setChoosing(null); call("/api/subscription/plan/", { plan: code }); }} />}
       <h2>Invoices</h2>
       {p.invoices.length === 0 && <EmptyState>No invoices yet. They appear here once a plan is billed.</EmptyState>}
       {p.invoices.length > 0 && <table>
         <thead><tr><th>Number</th><th>Plan</th><th>Date</th><th>Due</th><th>Amount</th><th>Still to pay</th></tr></thead>
         <tbody>{p.invoices.map((i) => (
-          <tr key={i.number}><td>{i.number}</td><td>{i.kind === "credit_note" ? `Credit for ${i.for}` : i.plan}</td><td>{i.date}</td><td>{i.due_date ?? ""}</td><td>{i.amount}</td><td>{i.outstanding ?? ""}</td></tr>
+          <tr key={i.number}><td><Link to={`/subscription/invoices/${i.number}`}>{i.number}</Link></td><td>{i.kind === "credit_note" ? `Credit for ${i.for}` : i.plan}</td><td>{i.date}</td><td>{i.due_date ?? ""}</td><td>{i.amount}</td><td>{i.outstanding ?? ""}</td></tr>
         ))}</tbody>
       </table>}
       <h2>Payments</h2>

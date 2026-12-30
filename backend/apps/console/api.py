@@ -6,6 +6,7 @@ state, dates and head counts, all kept in platform tables."""
 from __future__ import annotations
 
 import datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any, cast
 
 from django.contrib.auth import login, logout
@@ -26,7 +27,7 @@ from apps.accounts.models import Person, SupportAccessGrant
 from apps.core.api import body
 from apps.farms.models import Farm
 from apps.onboarding.provisioning import ProvisionError, provision_farm
-from apps.subscriptions import billing
+from apps.subscriptions import billing, cycle
 from apps.subscriptions import services as s
 from apps.subscriptions.models import (
     Plan,
@@ -250,6 +251,7 @@ def _plan(p: Plan) -> dict[str, Any]:
         "period_days": p.period_days,
         "grace_days": p.grace_days,
         "max_people": p.max_people,
+        "price": None if p.price is None else f"{p.price:.2f}",
         "is_active": p.is_active,
         "features": {f.key: f.value for f in p.features.all()},
     }
@@ -269,6 +271,52 @@ def _bounded(value: Any, low: int, high: int, what: str) -> int:
     if not low <= number <= high:
         raise s.SubscriptionError(f"{what} must be from {low} to {high}")
     return number
+
+
+def _price(value: Any) -> Decimal | None:
+    if value is None or str(value).strip() == "":
+        return None
+    try:
+        price = Decimal(str(value).strip()).quantize(Decimal("0.01"))
+    except InvalidOperation as exc:
+        raise s.SubscriptionError("The price must be a number") from exc
+    if not Decimal("0") < price <= Decimal("999999999"):
+        raise s.SubscriptionError("The price must be more than zero")
+    return price
+
+
+SETTING_TEXT = {
+    "currency": 12,
+    "pay_instructions": 2000,
+    "seller_name": 120,
+    "seller_details": 1000,
+}
+
+
+def _setting(row: Any) -> dict[str, Any]:
+    keys = ("invoice_lead_days", *SETTING_TEXT)
+    return {k: getattr(row, k) for k in keys}
+
+
+@api_view(["GET", "PUT"])
+@permission_classes(OPERATOR)
+@operate
+def platform_setting(request: Request) -> Response:
+    row = cycle.platform_settings()
+    if request.method == "PUT":
+        d = body(request)
+        before = _setting(row)
+        if "invoice_lead_days" in d:
+            row.invoice_lead_days = _bounded(d["invoice_lead_days"], 0, 30, "Lead days")
+        for key, size in SETTING_TEXT.items():
+            if key in d:
+                value = str(d[key]).strip()
+                if len(value) > size:
+                    raise s.SubscriptionError(f"{key} is at most {size} characters")
+                setattr(row, key, value)
+        row.save()
+        s.platform_audit(request.user, "settings.edit", None, before=before, after=_setting(row))
+    return Response(_setting(row))
 
 
 @api_view(["PUT"])
@@ -291,6 +339,8 @@ def plan_detail(request: Request, pk: int) -> Response:
         plan.period_days = _bounded(d["period_days"], 1, 400, "Period days")
     if "grace_days" in d:
         plan.grace_days = _bounded(d["grace_days"], 0, 120, "Grace days")
+    if "price" in d:
+        plan.price = _price(d["price"])
     if "is_active" in d:
         if plan.code == "trial" and not d["is_active"]:
             raise s.SubscriptionError("The trial plan stays on")

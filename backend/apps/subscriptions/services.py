@@ -282,6 +282,8 @@ def record_payment(
     sub.period_end = start + datetime.timedelta(days=sub.plan.period_days * periods)
     sub.cancel_at_period_end = False
     sub.cancelled_at = None
+    if sub.next_plan_id == sub.plan_id:
+        sub.next_plan = None
     sub.state = state if state != CANCELLED else SUSPENDED  # let the clock decide below
     new = effective_state(sub, now)
     _write_state(sub, new, now, actor, "subscription.payment", before)

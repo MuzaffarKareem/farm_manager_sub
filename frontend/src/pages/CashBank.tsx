@@ -34,6 +34,7 @@ export default function CashBank({ me }: { me: Me }) {
   return (
     <section>
       <h1>Cash &amp; bank</h1>
+      <p className="page-sub muted">Farm Cash, bank accounts, transfers and cash counts.</p>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="tiles">
         {accounts.data?.filter((a) => a.is_active).map((a) => (

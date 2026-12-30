@@ -78,7 +78,7 @@ def HasPermission(  # noqa: N802
                 farm = getattr(request._request, "farm", None)
                 reason = read_only_reason(farm.pk) if farm is not None else None
                 if reason is not None:
-                    self.message = reason
+                    self.message = {"detail": reason, "code": "farm_read_only"}
                     return False
             return True
 

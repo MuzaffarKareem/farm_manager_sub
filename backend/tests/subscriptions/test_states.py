@@ -84,6 +84,8 @@ def test_every_farm_starts_a_trial_in_its_own_transaction(farm_a: Farm) -> None:
 
 
 def test_default_plans_follow_the_srs_and_are_never_overwritten() -> None:
+    PlanFeature.objects.all().delete()  # drop the folder fixture's edited plans
+    Plan.objects.all().delete()
     s.ensure_default_plans()
     limits = {p.code: p.max_people for p in Plan.objects.all()}
     assert limits == {"trial": 2, "basic": 3, "standard": 6, "business": 15}
